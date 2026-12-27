@@ -39,6 +39,11 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install official GEN Z VID logo
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          base64 --decode assets/android-v6/play-store-icon.png.base64 > app/src/main/res/drawable-nodpi/ic_genzvid_logo.png
+          test -s app/src/main/res/drawable-nodpi/ic_genzvid_logo.png
       - name: Build native debug APK
         run: gradle --no-daemon assembleDebug
       - name: Verify APK
