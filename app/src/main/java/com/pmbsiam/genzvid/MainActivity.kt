@@ -63,6 +63,7 @@ private val jsonType = "application/json; charset=utf-8".toMediaType()
 private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L)
 private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
 private data class ChatMessage(val sender:String,val text:String,val time:String)
+private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
 
 private class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
@@ -238,6 +239,27 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             else -> ""
         }
     }
+    suspend fun myChannelProfile():ChannelProfile? {
+        ensureToken()
+        val id=activeChannel()
+        if(id.isBlank()) return null
+        val data=genGet("channels/$id") ?: return null
+        return ChannelProfile(id,data.optString("name","GEN Z VID channel"),data.optString("handle"),
+            data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner")))
+    }
+    suspend fun channelFeed(channelId:String,mode:String):List<PostItem> {
+        ensureToken()
+        if(channelId.isBlank()) return emptyList()
+        val body=JSONObject().put("cid",channelId).put("mode",mode)
+            .put("cursor_value",JSONObject.NULL).put("page_size",36).put("summary",false)
+        val response=request("POST","/rest/v1/rpc/gen_channel_page",body)
+        val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
+        return (0 until items.length()).mapNotNull { index ->
+            val row=items.optJSONObject(index) ?: return@mapNotNull null
+            val data=row.optJSONObject("data") ?: return@mapNotNull null
+            mapPost(row.optString("id"),data)
+        }
+    }
     suspend fun threads():List<ThreadItem> {
         ensureToken()
         val mine=activeChannel()
@@ -319,6 +341,9 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     val scope= rememberCoroutineScope()
     var page by remember { mutableStateOf("Home") }
     var section by remember { mutableStateOf("For you") }
+    var channelMode by remember { mutableStateOf("home") }
+    var channelProfile by remember { mutableStateOf<ChannelProfile?>(null) }
+    var channelPosts by remember { mutableStateOf<List<PostItem>>(emptyList()) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
@@ -356,9 +381,13 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         if(callback!=null) try { store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home" }
         catch(e:Exception){ status=e.message ?: "Login could not be completed" }
     }
-    LaunchedEffect(loggedIn,section,page) {
+    LaunchedEffect(loggedIn,section,page,channelMode) {
         if(loggedIn && page=="Home") try { posts=store.feed(section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
+        if(loggedIn && page=="Channel") try {
+            channelProfile=store.myChannelProfile()
+            channelPosts=channelProfile?.let { store.channelFeed(it.id,channelMode) } ?: emptyList()
+        } catch(e:Exception){ status=e.message ?: "Channel could not load" }
     }
     LaunchedEffect(selectedChat?.id) {
         selectedChat?.let { try { messages=store.messages(it.id) } catch(e:Exception){ status=e.message ?: "Messages could not load" } }
@@ -370,6 +399,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 Box(Modifier.size(30.dp).background(Accent,RoundedCornerShape(9.dp)),Alignment.Center){ Icon(Icons.Filled.PlayArrow,null,tint=Color.White) }
                 Spacer(Modifier.width(8.dp)); Text("GEN Z",fontWeight=FontWeight.Black); Text(" VID",color=Accent,fontWeight=FontWeight.Black)
             }},actions={
+                if(loggedIn) TextButton(onClick={page="Channel"}) { Text("Channel",color=Muted) }
                 TextButton(onClick={page="Features"}) { Text("All 927",color=Accent) }
                 if(loggedIn) TextButton(onClick={ scope.launch { try{store.signOut();loggedIn=false;status="Signed out"}catch(e:Exception){status=e.message.orEmpty()} } }) { Text("Sign out",color=Muted) }
             },colors=TopAppBarDefaults.topAppBarColors(containerColor=Ink,titleContentColor=Color.White)) },
@@ -386,6 +416,8 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         ) { padding ->
             when {
                 page=="Features" -> FeatureCatalogScreen({page="Home"},Modifier.padding(padding))
+                page=="Channel" -> ChannelScreen(channelProfile,channelMode,{ channelMode=it },channelPosts,status,
+                    { post -> selectedPost=post; page="Player" },{ page="Home" },Modifier.padding(padding))
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
                     { busy=true; status=""; scope.launch { try{store.passwordLogin(email,password);loggedIn=true;status="Welcome back"}catch(e:Exception){status=e.message ?: "Sign in failed"};busy=false } },
                     { try{store.googleLogin()}catch(e:Exception){status=e.message.orEmpty()} },
