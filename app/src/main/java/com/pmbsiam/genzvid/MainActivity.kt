@@ -297,6 +297,9 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var cameraDenied by remember { mutableStateOf(false) }
     var pendingCameraAction by remember { mutableStateOf("camera") }
     var showMenu by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    var darkThemeEnabled by remember { mutableStateOf(true) }
+    var privacyMode by remember { mutableStateOf("Everyone") }
 
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
@@ -360,7 +363,8 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     { pendingCameraAction="Live"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     { uploadLauncher.launch("*/*") },Modifier.padding(padding))
                 page=="Shorts" -> FeatureScreen("Shorts","Short-form video feed from GEN Z VID",Modifier.padding(padding))
-                page=="You" -> FeatureScreen("Your channel",if(loggedIn) "Signed in as ${store.email ?: ""}" else "Sign in to see your channel",Modifier.padding(padding))
+                page=="You" -> YouScreen(store.email ?: "",loggedIn,{page="Settings"},{ scope.launch { try { store.signOut(); loggedIn=false; page="Home"; status="Signed out" } catch(e:Exception) { status="Could not sign out. Please try again." } } },Modifier.padding(padding))
+                page=="Settings" -> SettingsScreen(notificationsEnabled,{notificationsEnabled=it},darkThemeEnabled,{darkThemeEnabled=it},privacyMode,{privacyMode=it},{ scope.launch { try { store.signOut(); loggedIn=false; page="Home"; status="Signed out" } catch(e:Exception) { status="Could not sign out. Please try again." } } },Modifier.padding(padding))
                 page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
@@ -522,6 +526,43 @@ private fun CameraScreen(denied:Boolean,status:String,onVideo:()->Unit,onShort:(
             } }
         }
         Text("Microphone access is requested only when you choose Live.",color=Muted,fontSize=12.sp)
+    }
+}
+
+@Composable
+private fun YouScreen(email:String,logged:Boolean,onSettings:()->Unit,onSignOut:()->Unit,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text("You",fontSize=28.sp,fontWeight=FontWeight.Black)
+        Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(Accent,CircleShape),Alignment.Center) { Icon(Icons.Filled.AccountCircle,null,tint=Color.White,modifier=Modifier.size(38.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column { Text(if(logged) email else "Not signed in",fontWeight=FontWeight.Bold); Text("GEN Z VID account",color=Muted,fontSize=12.sp) }
+            }
+        }
+        Button(onClick=onSettings,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Settings,null); Spacer(Modifier.width(8.dp)); Text("Settings") }
+        OutlinedButton(onClick=onSignOut,enabled=logged,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Logout,null); Spacer(Modifier.width(8.dp)); Text("Sign out") }
+    }
+}
+
+@Composable
+private fun SettingsScreen(notifications:Boolean,onNotifications:(Boolean)->Unit,darkTheme:Boolean,onDarkTheme:(Boolean)->Unit,privacy:String,onPrivacy:(String)->Unit,onSignOut:()->Unit,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text("Settings",fontSize=28.sp,fontWeight=FontWeight.Black)
+        Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("Account",fontWeight=FontWeight.Bold)
+                Text("Your account uses the same Supabase session as the GEN Z VID website.",color=Muted,fontSize=12.sp)
+                HorizontalDivider(color=Ink)
+                Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Notifications"); Text("Notification preference",color=Muted,fontSize=12.sp) }; Switch(checked=notifications,onCheckedChange=onNotifications) }
+                Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark theme"); Text("Use dark appearance",color=Muted,fontSize=12.sp) }; Switch(checked=darkTheme,onCheckedChange=onDarkTheme) }
+                Text("Privacy",fontWeight=FontWeight.Bold)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf("Everyone","Followers","Private").forEach { option -> FilterChip(selected=privacy==option,onClick={onPrivacy(option)},label={Text(option)}) }
+                }
+            }
+        }
+        OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Logout,null); Spacer(Modifier.width(8.dp)); Text("Sign out") }
     }
 }
 
