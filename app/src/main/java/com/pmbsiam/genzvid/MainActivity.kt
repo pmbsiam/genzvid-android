@@ -167,7 +167,7 @@ private class SupabaseStore(private val activity: ComponentActivity) {
                 title=title,
                 body=description,
                 kind=data.optString("kind"),
-                avatar=channelLogo(channelId),
+                avatar=data.optString("channel_avatar"),
                 thumbnailUrl=assetUrl(data.opt("thumbnail")),
                 mediaUrl=data.optString("media_url"),
                 channelId=channelId,
