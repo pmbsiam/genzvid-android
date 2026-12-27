@@ -217,7 +217,13 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
     }
     val micLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if(granted) page="Live" else status="Microphone permission is required for live audio. Camera access remains available."
+        if(granted) {
+            when(pendingCameraAction) {
+                "Video" -> { page="Camera"; videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE)) }
+                "Shorts" -> { page="Camera"; videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE)) }
+                else -> page="Live"
+            }
+        } else status="Microphone permission is required only for recording or live audio. Camera access remains available."
     }
     val videoLauncher= rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val uploadLauncher= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if(uri!=null) status="Selected file: $uri" }
@@ -263,9 +269,9 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     { selectedChat=null;page="Inbox" },Modifier.padding(padding))
                 page=="Inbox" -> InboxScreen(chats,status,{ selectedChat=it },Modifier.padding(padding))
                 page=="Camera" -> CameraScreen(cameraDenied,status,
-                    { videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE)) },
-                    { page="Shorts"; videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE) ) },
-                    { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    { pendingCameraAction="Video"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    { pendingCameraAction="Shorts"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    { pendingCameraAction="Live"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     { uploadLauncher.launch("*/*") },Modifier.padding(padding))
                 page=="Shorts" -> FeatureScreen("Shorts","Short-form video feed from GEN Z VID",Modifier.padding(padding))
                 page=="You" -> FeatureScreen("Your channel",if(loggedIn) "Signed in as ${store.email ?: ""}" else "Sign in to see your channel",Modifier.padding(padding))
