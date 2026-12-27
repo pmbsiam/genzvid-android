@@ -519,6 +519,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                         else -> page=destination
                     }
                 },Modifier.padding(padding))
+                page=="API connections" -> ApiConnectionsScreen(Modifier.padding(padding))
                 page=="Channel" -> ChannelScreen(channelProfile,channelMode,{ channelMode=it },channelPosts,status,
                     { post -> selectedPost=post; page="Player" },{ page="Home" },Modifier.padding(padding))
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
