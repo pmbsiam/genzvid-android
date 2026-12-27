@@ -137,11 +137,12 @@ fun LocalImageToolsScreen(collage:Boolean,modifier:Modifier=Modifier) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val multiPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        selected=uris.take(9)
+        val chosen=uris.take(9)
+        selected=chosen
         scope.launch {
             busy=true
             try {
-                bitmaps=withContext(Dispatchers.IO) { selected.mapNotNull { decodeImage(context,it) } }
+                bitmaps=withContext(Dispatchers.IO) { chosen.mapNotNull { decodeImage(context,it) } }
                 if(bitmaps.isEmpty()) status="No supported images could be opened."
                 else status="${bitmaps.size} images selected. Ready to make your collage."
             } catch(e:Exception) { status=e.message ?: "Images could not be loaded." }
