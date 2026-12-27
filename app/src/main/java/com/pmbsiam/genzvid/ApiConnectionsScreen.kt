@@ -1,6 +1,6 @@
 package com.pmbsiam.genzvid
 
-import android.content.SharedPreferences
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,68 +19,59 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.launch
 
 private data class ApiServiceSpec(
     val id:String,
     val name:String,
     val purpose:String,
-    val fields:String,
     val note:String
 )
 
 private val apiServices=listOf(
-    ApiServiceSpec("vps_media","VPS Media Gateway","Upload, download, resumable transfer, video processing and media delivery","Base URL · Access token","The server should validate uploads, file ownership, size limits and signed media URLs."),
-    ApiServiceSpec("vps_calls","VPS Calling & Live Gateway","Voice calls, video calls, group calls, signalling and live streaming","Base URL · Access token","Use your own VPS media/signalling service. Do not expose provider secrets in public app code."),
-    ApiServiceSpec("telegram_storage","Telegram Storage Gateway","Private Telegram channel storage and file retrieval","Gateway URL · Gateway token","Keep the Telegram bot token on the backend only. The Android app should call your authenticated gateway."),
-    ApiServiceSpec("push_gateway","Push Notification Gateway","Background message, call, mention, creator and account alerts","Base URL · Server token","Remote delivery needs a running push service and device registration flow."),
-    ApiServiceSpec("cdn_media","CDN & Media Processing","Thumbnails, transcoding, adaptive streaming and image delivery","Base URL · API token","Configure only after the CDN and processing endpoints are ready."),
-    ApiServiceSpec("ai_services","AI Services","Optional AI captions, moderation assistance and creator tools","Base URL · API key","Choose which AI features are enabled after the provider and usage limits are confirmed."),
-    ApiServiceSpec("payments","Payments & Monetization","Subscriptions, creator payouts, marketplace and payment status","Base URL · API key","Payment secrets and webhook signing must remain server-side."),
-    ApiServiceSpec("external","Other Integrations","Email, analytics, maps and other optional providers","Base URL · API key","Add only providers that are actually used by the platform.")
+    ApiServiceSpec("vps_media","VPS Media Gateway","Upload, download, resumable transfer and video processing","Contract: /v1/media/uploads · /v1/media/downloads · /v1/media/jobs. The server must enforce ownership, size limits and signed URLs."),
+    ApiServiceSpec("vps_calls","VPS Calling & Live Gateway","Voice/video calls, group calls, signalling and live streaming","Contract: /v1/calls/sessions · /v1/calls/signals · /v1/live/sessions. WebRTC credentials and provider secrets stay server-side."),
+    ApiServiceSpec("telegram_storage","Telegram Storage Gateway","Private Telegram channel storage and file retrieval","Contract: /v1/storage/objects. Keep the Telegram bot token on the VPS only; never paste it into this app."),
+    ApiServiceSpec("push_gateway","Push Notification Gateway","Background message, call, mention and account alerts","Contract: /v1/devices/register · /v1/notifications. Remote delivery also requires server-side push credentials."),
+    ApiServiceSpec("cdn_media","CDN & Media Processing","Thumbnails, transcoding, adaptive streaming and image delivery","Contract: /v1/media/process · /v1/media/stream/{id}. Configure the CDN origin and signing on the server."),
+    ApiServiceSpec("ai_services","AI Services","Optional AI captions, moderation assistance and creator tools","Contract: /v1/ai/captions · /v1/ai/moderation · /v1/ai/assist. Provider keys and usage limits stay server-side."),
+    ApiServiceSpec("payments","Payments & Monetization","Subscriptions, creator payouts, marketplace and payment status","Contract: /v1/payments/checkout · /v1/payments/status/{id}. Payment secrets and webhook signing stay server-side."),
+    ApiServiceSpec("external","Other Integrations","Email, analytics, maps and optional providers","Contract: /v1/integrations. Add only provider routes that are enabled on your backend.")
 )
-
-private fun encryptedApiPrefs(context:android.content.Context):SharedPreferences? = runCatching {
-    val master=MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-    EncryptedSharedPreferences.create(
-        context,"genzvid_api_connections",master,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
-}.getOrNull()
 
 @Composable
 fun ApiConnectionsScreen(modifier:Modifier=Modifier) {
     val context=LocalContext.current
-    val prefs=remember { encryptedApiPrefs(context) }
     Column(modifier.fillMaxSize().background(Color(0xFF090B12))) {
-        Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Text("API & service connections",fontSize=23.sp,fontWeight=FontWeight.Black,color=Color.White)
-            Text("Prepare service endpoints and credentials for later integration. Saving a key does not activate a service by itself.",fontSize=12.sp,color=Color(0xFF9AA4B5))
+            Text("Gateway adapters are prepared for later VPS deployment. Configure an HTTPS base URL and an optional user-scoped client token when your host is ready.",fontSize=12.sp,color=Color(0xFF9AA4B5))
             Surface(color=Color(0xFF17251F),shape=RoundedCornerShape(12.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Supabase core · configured in this build",color=Color(0xFF8FE0B0),fontWeight=FontWeight.Bold,fontSize=12.sp)
-                    Text("GEN Z VID uses its existing Supabase project and shared website data model.",color=Color(0xFFB8C5C0),fontSize=11.sp)
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Text("Supabase core · configured",color=Color(0xFF8FE0B0),fontWeight=FontWeight.Bold,fontSize=12.sp)
+                    Text("GEN Z VID continues to use the website's existing Supabase project and shared data model.",color=Color(0xFFB8C5C0),fontSize=11.sp)
                 }
             }
-            if(prefs==null) Text("Secure credential storage is unavailable on this device. API credentials will not be saved.",color=Color(0xFFFFB7C5),fontSize=12.sp)
+            Surface(color=Color(0xFF2A2020),shape=RoundedCornerShape(12.dp)) {
+                Text("Security: never enter Telegram bot tokens, payment secret keys, AI provider keys or webhook secrets here. Those belong in VPS environment variables. This app stores only gateway URL and optional client access token.",Modifier.padding(12.dp),color=Color(0xFFFFC3C3),fontSize=11.sp)
+            }
         }
         LazyColumn(contentPadding=PaddingValues(start=12.dp,end=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            items(apiServices,key={it.id}) { service ->
-                ApiServiceCard(service,prefs)
-            }
+            items(apiServices,key={it.id}) { service -> ApiServiceCard(service,context) }
         }
     }
 }
 
 @Composable
-private fun ApiServiceCard(service:ApiServiceSpec,prefs:SharedPreferences?) {
+private fun ApiServiceCard(service:ApiServiceSpec,context:Context) {
     var expanded by remember(service.id) { mutableStateOf(false) }
-    var endpoint by remember(service.id) { mutableStateOf(prefs?.getString("${service.id}_endpoint","") ?: "") }
-    var secret by remember(service.id) { mutableStateOf(prefs?.getString("${service.id}_secret","") ?: "") }
+    var endpoint by remember(service.id) { mutableStateOf(GatewayClient.load(context,service.id).baseUrl) }
+    var token by remember(service.id) { mutableStateOf(GatewayClient.load(context,service.id).clientToken) }
     var saved by remember(service.id) { mutableStateOf(false) }
-    val configured=prefs?.getString("${service.id}_endpoint","").orEmpty().isNotBlank() && prefs?.getString("${service.id}_secret","").orEmpty().isNotBlank()
+    var testing by remember(service.id) { mutableStateOf(false) }
+    var result by remember(service.id) { mutableStateOf("") }
+    val configured=endpoint.isNotBlank()
+    val scope= rememberCoroutineScope()
     Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth().clickable { expanded=!expanded }) {
@@ -88,40 +79,51 @@ private fun ApiServiceCard(service:ApiServiceSpec,prefs:SharedPreferences?) {
                     Text(service.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
                     Text(service.purpose,color=Color(0xFF9AA4B5),fontSize=11.sp)
                 }
-                Text(if(configured) "SAVED" else "NOT SET",color=if(configured) Color(0xFF8FE0B0) else Color(0xFFFFC46B),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                Text(if(configured) "CONFIGURED" else "NOT SET",color=if(configured) Color(0xFF8FE0B0) else Color(0xFFFFC46B),fontSize=9.sp,fontWeight=FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
                 Text(if(expanded) "−" else "+",color=Color(0xFFFF6684),fontSize=22.sp)
             }
             if(expanded) {
                 Text(service.note,color=Color(0xFFB8C1D0),fontSize=11.sp)
                 OutlinedTextField(
-                    value=endpoint,onValueChange={endpoint=it;saved=false},
+                    value=endpoint,onValueChange={endpoint=it;saved=false;result=""},
                     modifier=Modifier.fillMaxWidth(),singleLine=true,
-                    label={Text("Service base URL")},
+                    label={Text("HTTPS gateway base URL")},
                     placeholder={Text("https://api.example.com")},
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri)
                 )
                 OutlinedTextField(
-                    value=secret,onValueChange={secret=it;saved=false},
+                    value=token,onValueChange={token=it;saved=false;result=""},
                     modifier=Modifier.fillMaxWidth(),singleLine=true,
-                    label={Text("API key / access token")},
+                    label={Text("Optional client access token")},
                     visualTransformation=PasswordVisualTransformation()
                 )
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     Button(onClick={
-                        if(prefs!=null) {
-                            prefs.edit().putString("${service.id}_endpoint",endpoint.trim())
-                                .putString("${service.id}_secret",secret).apply()
-                            saved=true
-                        }
-                    },enabled=prefs!=null && (endpoint.isNotBlank() || secret.isNotBlank())) { Text("Save securely") }
+                        runCatching { GatewayClient.save(context,service.id,endpoint,token);saved=true;result="Configuration saved securely on this device." }
+                            .onFailure { result=it.message ?: "Configuration could not be saved." }
+                    },enabled=endpoint.isNotBlank()) { Text("Save configuration") }
                     TextButton(onClick={
-                        prefs?.edit()?.remove("${service.id}_endpoint")?.remove("${service.id}_secret")?.apply()
-                        endpoint="";secret="";saved=false
-                    },enabled=prefs!=null) { Text("Clear") }
+                        runCatching { GatewayClient.clear(context,service.id) }
+                        endpoint="";token="";saved=false;result="Configuration cleared."
+                    }) { Text("Clear") }
                 }
-                if(saved) Text("Saved in encrypted device storage · connection not yet activated",color=Color(0xFF8FE0B0),fontSize=10.sp)
-                else Text("Not connected · waiting for backend integration and a verified endpoint",color=Color(0xFF9AA4B5),fontSize=10.sp)
+                OutlinedButton(
+                    onClick={
+                        scope.launch {
+                            testing=true;result="Checking HTTPS /health…"
+                            try {
+                                val response=GatewayClient.healthCheck(context,service.id)
+                                result=if(response.successful) "Gateway reachable · HTTP ${response.code}" else "Gateway responded with HTTP ${response.code}. Check its health endpoint."
+                            } catch(e:Exception) { result=e.message ?: "Gateway health check failed." }
+                            finally { testing=false }
+                        }
+                    },
+                    enabled=!testing && configured,
+                    modifier=Modifier.fillMaxWidth()
+                ) { Text(if(testing) "Testing…" else "Test gateway connection") }
+                if(result.isNotBlank()) Text(result,color=if(result.contains("reachable") || result.contains("saved")) Color(0xFF8FE0B0) else Color(0xFFFFC3C3),fontSize=11.sp)
+                Text("Connection test checks only /health. Feature calls remain disabled until the matching backend routes are deployed.",color=Color(0xFF9AA4B5),fontSize=10.sp)
             }
         }
     }
