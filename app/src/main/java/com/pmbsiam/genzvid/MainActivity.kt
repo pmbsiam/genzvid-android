@@ -215,7 +215,7 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             val link=links.optJSONObject(i)?.optJSONObject("data") ?: continue
             val target=link.optString("target")
             if(target.isBlank() || target==mine) continue
-            val reciprocal=genGet("links/$target__${mine}") ?: continue
+            val reciprocal=genGet("links/${target}__${mine}") ?: continue
             val channel=genGet("channels/$target") ?: continue
             val pair=listOf(mine,target).sorted().joinToString("__")
             val latest=genQuery("chats/$pair/messages",JSONArray()
