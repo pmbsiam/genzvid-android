@@ -46,6 +46,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Settings","Settings & help","Account, themes, device and accessibility","Settings"),
         HubTool("Content preferences","Settings & help","Muted channels, keywords and favorite creators","Preferences"),
         HubTool("Calling settings","Settings & help","Calling service and permissions","Calling settings"),
+        HubTool("API connections","Settings & help","Prepare VPS, storage, push and provider credentials","API connections"),
         HubTool("Upload settings","Settings & help","Gallery uploads and transfer limits","Upload settings"),
         HubTool("Notification settings","Settings & help","Categories, previews and quiet hours","Notification settings"),
         HubTool("Notifications","Settings & help","In-app notifications","Notifications"),
