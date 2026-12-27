@@ -100,6 +100,32 @@ object GatewayClient {
     suspend fun healthCheck(context: Context, serviceId: String): GatewayResponse =
         request(context, serviceId, "GET", "/health")
 
+    // Media upload/download gateway
+    suspend fun createMediaUpload(context: Context, payload: JSONObject) =
+        request(context, "vps_media", "POST", "/v1/media/uploads", payload)
+    suspend fun mediaUploadStatus(context: Context, uploadId: String) =
+        request(context, "vps_media", "GET", "/v1/media/uploads/${android.net.Uri.encode(uploadId)}")
+    suspend fun createMediaJob(context: Context, payload: JSONObject) =
+        request(context, "vps_media", "POST", "/v1/media/jobs", payload)
+
+    // Calling and live gateway
+    suspend fun createCallSession(context: Context, payload: JSONObject) =
+        request(context, "vps_calls", "POST", "/v1/calls/sessions", payload)
+    suspend fun sendCallSignal(context: Context, payload: JSONObject) =
+        request(context, "vps_calls", "POST", "/v1/calls/signals", payload)
+    suspend fun createLiveSession(context: Context, payload: JSONObject) =
+        request(context, "vps_calls", "POST", "/v1/live/sessions", payload)
+
+    // Telegram storage, push delivery, AI and payments
+    suspend fun getStoredObject(context: Context, objectId: String) =
+        request(context, "telegram_storage", "GET", "/v1/storage/objects/${android.net.Uri.encode(objectId)}")
+    suspend fun registerPushDevice(context: Context, payload: JSONObject) =
+        request(context, "push_gateway", "POST", "/v1/devices/register", payload)
+    suspend fun requestAiCaption(context: Context, payload: JSONObject) =
+        request(context, "ai_services", "POST", "/v1/ai/captions", payload)
+    suspend fun createPaymentCheckout(context: Context, payload: JSONObject) =
+        request(context, "payments", "POST", "/v1/payments/checkout", payload)
+
     private fun preferences(context: Context) =
         EncryptedSharedPreferences.create(
             context,
