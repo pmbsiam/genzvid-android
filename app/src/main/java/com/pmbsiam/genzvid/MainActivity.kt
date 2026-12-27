@@ -260,13 +260,13 @@ private fun PermissionCenter() {
             if (Build.VERSION.SDK_INT >= 31) request(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
             else lastResult = "Legacy Bluetooth does not use the Android 12 runtime permission dialog."
         } }
-        item { PermissionRow("Contacts", "Find friends only when you choose to sync contacts") { request(Manifest.permission.READ_CONTACTS) } }
+        item { PermissionRow("Contacts", "Find friends only when you choose to sync contacts") { request(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS) } }
         item { PermissionRow("Calendar", "Add an event for a scheduled live stream") { request(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR) } }
-        item { PermissionRow("Choose photos or videos", "Android system picker; no broad media-library permission needed") {
+        item { PermissionRow("Media library access", "Optional access to images, videos and audio already on this device") {\n            if (Build.VERSION.SDK_INT >= 34) request(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)\n            else if (Build.VERSION.SDK_INT >= 33) request(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO)\n            else request(Manifest.permission.READ_EXTERNAL_STORAGE)\n        } }\n        item { PermissionRow("Full file access", "Optional advanced file-manager access. Android opens a special settings screen.") {\n            if (Build.VERSION.SDK_INT >= 30) context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName)))\n            else request(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)\n        } }\n        item { PermissionRow("Choose photos or videos", "Android system picker; no broad media-library permission needed") {
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         } }
         item { PermissionRow("Choose audio or a file", "Select only the file you want to upload") { documentPicker.launch(arrayOf("audio/*", "video/*", "image/*", "application/*")) } }
-        item { PermissionRow("NFC settings", "NFC is available only on supported devices; Android handles the permission") {
+        item { PermissionRow("Background service & call alerts", "Android manages ongoing uploads, playback, calls and live notifications with system-visible services.") {\n            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))\n            lastResult = "Background service capabilities are declared; individual services must be implemented before they can run."\n        } }\n        item { PermissionRow("NFC settings", "NFC is available only on supported devices; Android handles the permission") {
             context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
         } }
         item { PermissionRow("App permission settings", "Review or revoke GEN Z VID access at any time") {
@@ -274,7 +274,7 @@ private fun PermissionCenter() {
         } }
         item {
             Text("Privacy note", fontWeight = FontWeight.Bold)
-            Text("SMS inbox, call logs, unrestricted file access, overlay and silent screen capture are not requested. They are not needed for GEN Z VID social features and may be restricted by Android or Google Play policy.", color = Muted, fontSize = 12.sp)
+            Text("SMS inbox, call logs, overlay drawing and silent screen capture are not requested because they are not needed for GEN Z VID social features. Full file access is optional and must be enabled manually in Android Settings. Screen sharing must use Android’s system capture confirmation.", color = Muted, fontSize = 12.sp)
         }
     }
 }
