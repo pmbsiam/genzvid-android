@@ -79,7 +79,7 @@ fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=
         if(!settingsPrefs.getBoolean("search_history",false)) {
             Text("Search history is off. Enable it in Settings → Privacy to save recent searches on this device.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp))
         }
-        if(history.isNotEmpty()) {
+        if(settingsPrefs.getBoolean("search_history",false) && history.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start=14.dp,end=8.dp,top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("Recent searches",color=Color(0xFF9AA4B5),fontSize=11.sp,modifier=Modifier.weight(1f))
                 TextButton(onClick={history.clear();prefs.edit().remove("history").apply()}) { Text("Clear history",fontSize=10.sp) }
