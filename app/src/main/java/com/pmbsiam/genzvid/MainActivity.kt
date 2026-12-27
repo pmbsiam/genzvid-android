@@ -60,7 +60,7 @@ private val Muted = Color(0xFF9AA4B5)
 private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L)
+private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L,val mediaType:String="",val category:String="",val visibility:String="public")
 private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
 private data class ChatMessage(val sender:String,val text:String,val time:String)
 private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
@@ -164,7 +164,10 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             thumbnailUrl=assetUrl(data.opt("thumbnail")),
             mediaUrl=assetUrl(data.opt("media_url")),
             channelId=data.optString("channel_id"),
-            durationSeconds=data.optLong("duration_seconds",data.optLong("duration",0L))
+            durationSeconds=data.optLong("duration_seconds",data.optLong("duration",0L)),
+            mediaType=data.optString("media_type"),
+            category=data.optString("category","other"),
+            visibility=data.optString("visibility","public")
         )
     }
     suspend fun feed(section:String):List<PostItem> {
@@ -201,10 +204,40 @@ private class SupabaseStore(private val activity: ComponentActivity) {
         }
         if(primary.isFailure && mapped.isEmpty()) throw primary.exceptionOrNull()!!
         return mapped.distinctBy { it.id }.filter { post ->
-            val searchable="${post.title} ${post.body} ${post.kind}"
+            val kind=post.kind.lowercase()
+            val media=post.mediaType.lowercase()
+            val category=post.category.lowercase()
+            val searchable="${post.title} ${post.body} ${post.kind} ${post.category}"
             when(section.lowercase()) {
-                "music" -> searchable.contains("music",true) || searchable.contains("audio",true)
-                "gaming" -> searchable.contains("gaming",true) || searchable.contains("game",true)
+                "for you","all","" -> true
+                "status" -> kind=="status"
+                "videos" -> kind=="video"
+                "shorts" -> kind=="short"
+                "audio" -> media=="audio" || kind=="audio"
+                "images" -> media=="image" || kind=="image"
+                "community" -> kind=="community"
+                "text" -> kind=="community" && post.mediaUrl.isBlank()
+                "playlists" -> kind=="playlist"
+                "podcasts" -> kind=="podcast"
+                "shows" -> kind=="show"
+                "courses" -> kind=="course"
+                "members only" -> post.visibility=="members"
+                "broadcast series" -> kind=="broadcast"
+                "music" -> category=="music" || searchable.contains("music",true)
+                "entertainment" -> category=="entertainment"
+                "education" -> category=="education"
+                "news" -> category=="news"
+                "gaming" -> category=="gaming" || searchable.contains("game",true)
+                "sports" -> category=="sports"
+                "technology" -> category=="technology"
+                "travel" -> category=="travel"
+                "lifestyle" -> category=="lifestyle"
+                "comedy" -> category=="comedy"
+                "film" -> category=="film"
+                "science" -> category=="science"
+                "how-to" -> category=="howto"
+                "people & blogs" -> category=="people"
+                "other" -> category=="other"
                 else -> true
             }
         }
@@ -461,11 +494,10 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
         }
         if(status.isNotBlank()) item { Text(status,color=Color(0xFFFFB7C5),fontSize=12.sp) }
         item {
-            Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                listOf("For you","Music","Gaming").forEach { tab ->
-                    Surface(color=if(section==tab) Accent else Panel,shape=CircleShape,modifier=Modifier.clickable{onSection(tab)}) {
-                        Text(tab,color=Color.White,modifier=Modifier.padding(horizontal=16.dp,vertical=9.dp),fontWeight=FontWeight.SemiBold,fontSize=12.sp)
-                    }
+            val filters=listOf("For you","Status","Videos","Shorts","Audio","Images","Community","Text","Playlists","Podcasts","Shows","Courses","Members only","Broadcast series","Other","Music","Entertainment","Education","News","Gaming","Sports","Technology","Travel","Lifestyle","Comedy","Film","Science","How-to","People & blogs")
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                items(filters) { tab ->
+                    FilterChip(selected=section==tab,onClick={onSection(tab)},label={Text(tab,fontSize=11.sp)})
                 }
             }
         }
