@@ -54,7 +54,7 @@ private val Muted = Color(0xFF9AA4B5)
 private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String)
+private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L)
 private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0)
 private data class ChatMessage(val sender:String,val text:String,val time:String)
 
@@ -124,21 +124,57 @@ private class SupabaseStore(private val activity: ComponentActivity) {
         val result=request("POST","/auth/v1/token?grant_type=refresh_token",JSONObject().put("refresh_token",token),false)
         saveSession(JSONObject(result))
     }
+    private fun assetUrl(value:Any?):String {
+        return when(value) {
+            is String -> value
+            is JSONObject -> value.optString("url").ifBlank { value.optString("src") }
+            else -> ""
+        }
+    }
+    private suspend fun channelLogo(channelId:String):String {
+        if(channelId.isBlank()) return ""
+        return try {
+            val result=request("POST","/rest/v1/rpc/gen_get",JSONObject().put("document_path","channels/$channelId"))
+            val data=JSONObject(result).optJSONObject("data") ?: return ""
+            data.optString("logo")
+        } catch (_:Exception) { "" }
+    }
     suspend fun feed(section:String):List<PostItem> {
         ensureToken()
-        val select="id,user_id,kind,title,description,caption,author_name,author_avatar,created_at,attachments,thumbnail,tags,hashtags"
-        val result=request("GET","/rest/v1/socializor_posts?select=$select&order=created_at.desc&limit=60")
-        val arr=JSONArray(result); val all=(0 until arr.length()).map { i ->
-            val p=arr.getJSONObject(i)
-            PostItem(p.optString("id"),p.optString("author_name","GEN Z VID creator").ifBlank{"GEN Z VID creator"},
-                p.optString("title").ifBlank{p.optString("caption")},p.optString("description"),
-                p.optString("kind"),p.optString("author_avatar"))
+        // GEN Z VID website's canonical feed is gen_public_feed_page over gen_documents/catalog.
+        // socializor_posts belongs to the separate Socializor schema and must never power this feed.
+        val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
+            JSONObject().put("after_id","").put("page_size",36).put("kind_hint","all"))
+        val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
+        val mapped=(0 until items.length()).mapNotNull { index ->
+            val row=items.optJSONObject(index) ?: return@mapNotNull null
+            val data=row.optJSONObject("data") ?: return@mapNotNull null
+            val channelId=data.optString("channel_id")
+            val title=data.optString("title").ifBlank { data.optString("description") }
+            val description=data.optString("description")
+            val tags=data.optString("tags")
+            val category=data.optString("category")
+            val searchable="$title $description $tags $category ${data.optString("kind")}"
+            PostItem(
+                id=row.optString("id"),
+                author=data.optString("channel_name").ifBlank { "GEN Z VID creator" },
+                title=title,
+                body=description,
+                kind=data.optString("kind"),
+                avatar=channelLogo(channelId),
+                thumbnailUrl=assetUrl(data.opt("thumbnail")),
+                mediaUrl=data.optString("media_url"),
+                channelId=channelId,
+                durationSeconds=data.optLong("duration_seconds",data.optLong("duration",0L))
+            ).let { post ->
+                when(section.lowercase()) {
+                    "music" -> if(searchable.contains("music",true)) post else null
+                    "gaming" -> if(searchable.contains("gaming",true) || searchable.contains("game",true)) post else null
+                    else -> post
+                }
+            }
         }
-        return when(section.lowercase()) {
-            "music" -> all.filter { (it.kind+" "+it.title+" "+it.body).contains("music",true) }
-            "gaming" -> all.filter { (it.kind+" "+it.title+" "+it.body).contains("gaming",true) || (it.kind+" "+it.title+" "+it.body).contains("game",true) }
-            else -> all
-        }
+        return mapped
     }
     suspend fun threads():List<ThreadItem> {
         ensureToken()
