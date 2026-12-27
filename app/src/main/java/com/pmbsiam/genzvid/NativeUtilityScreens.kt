@@ -48,13 +48,14 @@ fun queueGenZVidDownload(context:Context,url:String,title:String):Long {
 fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=Modifier) {
     val context=LocalContext.current
     val prefs=remember { context.getSharedPreferences("genzvid_search",Context.MODE_PRIVATE) }
+    val settingsPrefs=remember { context.getSharedPreferences("genzvid_settings",Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
     val history= remember { mutableStateListOf<String>().apply {
         addAll(prefs.getStringSet("history", emptySet()).orEmpty().toList().take(12))
     } }
     fun saveSearch(value:String) {
         val clean=value.trim()
-        if(clean.isBlank()) return
+        if(clean.isBlank() || !settingsPrefs.getBoolean("search_history",false)) return
         history.remove(clean)
         history.add(0,clean)
         while(history.size>12) history.removeAt(history.lastIndex)
@@ -75,6 +76,9 @@ fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
             keyboardActions=KeyboardActions(onSearch={saveSearch(query)})
         )
+        if(!settingsPrefs.getBoolean("search_history",false)) {
+            Text("Search history is off. Enable it in Settings → Privacy to save recent searches on this device.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+        }
         if(history.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start=14.dp,end=8.dp,top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("Recent searches",color=Color(0xFF9AA4B5),fontSize=11.sp,modifier=Modifier.weight(1f))
