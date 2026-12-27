@@ -67,7 +67,7 @@ private fun ApiServiceCard(service:ApiServiceSpec,context:Context) {
     var expanded by remember(service.id) { mutableStateOf(false) }
     var endpoint by remember(service.id) { mutableStateOf(GatewayClient.load(context,service.id).baseUrl) }
     var token by remember(service.id) { mutableStateOf(GatewayClient.load(context,service.id).clientToken) }
-    var saved by remember(service.id) { mutableStateOf(false) }
+    var saved by remember(service.id) { mutableStateOf(endpoint.isNotBlank()) }
     var testing by remember(service.id) { mutableStateOf(false) }
     var result by remember(service.id) { mutableStateOf("") }
     val configured=endpoint.isNotBlank()
@@ -119,7 +119,7 @@ private fun ApiServiceCard(service:ApiServiceSpec,context:Context) {
                             finally { testing=false }
                         }
                     },
-                    enabled=!testing && configured,
+                    enabled=!testing && configured && saved,
                     modifier=Modifier.fillMaxWidth()
                 ) { Text(if(testing) "Testing…" else "Test gateway connection") }
                 if(result.isNotBlank()) Text(result,color=if(result.contains("reachable") || result.contains("saved")) Color(0xFF8FE0B0) else Color(0xFFFFC3C3),fontSize=11.sp)
