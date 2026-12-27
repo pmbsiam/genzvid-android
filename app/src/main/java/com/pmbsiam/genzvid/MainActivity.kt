@@ -61,7 +61,7 @@ private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).r
 private val jsonType = "application/json; charset=utf-8".toMediaType()
 
 private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L)
-private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0)
+private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
 private data class ChatMessage(val sender:String,val text:String,val time:String)
 
 private class SupabaseStore(private val activity: ComponentActivity) {
@@ -182,37 +182,79 @@ private class SupabaseStore(private val activity: ComponentActivity) {
         }
         return mapped
     }
+    private suspend fun genGet(path:String):JSONObject? {
+        val result=request("POST","/rest/v1/rpc/gen_get",JSONObject().put("document_path",path))
+        return JSONObject(result).optJSONObject("data")
+    }
+    private suspend fun genQuery(path:String,constraints:JSONArray):JSONArray {
+        val result=request("POST","/rest/v1/rpc/gen_query",JSONObject().put("collection_path",path).put("constraints",constraints))
+        return JSONArray(result)
+    }
+    private suspend fun activeChannel():String {
+        val uid=userId ?: return ""
+        return genGet("users/$uid")?.optString("active_channel").orEmpty()
+    }
+    private fun messageTime(data:JSONObject):String {
+        val value=data.opt("created_at")
+        return when(value) {
+            is JSONObject -> value.optLong("__timestamp",0L).let { if(it>0) java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date(it)) else "" }
+            is String -> value.take(16).replace("T"," ")
+            else -> ""
+        }
+    }
     suspend fun threads():List<ThreadItem> {
         ensureToken()
-        val uid=userId ?: return emptyList()
-        val result=request("GET","/rest/v1/socializor_threads?select=id,name,kind,created_at&members=cs.%7B$uid%7D&order=created_at.desc&limit=50")
-        val arr=JSONArray(result)
-        return (0 until arr.length()).map { i ->
-            val t=arr.getJSONObject(i)
-            val id=t.optString("id")
-            val msgs=request("GET","/rest/v1/socializor_messages?select=text,created_at&thread_id=eq.$id&order=created_at.desc&limit=1")
-            val m=JSONArray(msgs).optJSONObject(0)
-            ThreadItem(id,t.optString("name").ifBlank{"Conversation"},m?.optString("text") ?: "Start a conversation",
-                m?.optString("created_at")?.take(16)?.replace("T"," ") ?: "")
+        val mine=activeChannel()
+        if(mine.isBlank()) return emptyList()
+        val constraints=JSONArray()
+            .put(JSONObject().put("kind","where").put("field","follower").put("op","==").put("value",mine))
+            .put(JSONObject().put("kind","limit").put("value",100))
+        val links=genQuery("links",constraints)
+        val result=mutableListOf<ThreadItem>()
+        for(i in 0 until links.length()) {
+            val link=links.optJSONObject(i)?.optJSONObject("data") ?: continue
+            val target=link.optString("target")
+            if(target.isBlank() || target==mine) continue
+            val reciprocal=genGet("links/$target__${mine}") ?: continue
+            val channel=genGet("channels/$target") ?: continue
+            val pair=listOf(mine,target).sorted().joinToString("__")
+            val latest=genQuery("chats/$pair/messages",JSONArray()
+                .put(JSONObject().put("kind","order").put("field","created_at").put("direction","desc"))
+                .put(JSONObject().put("kind","limit").put("value",1))).optJSONObject(0)?.optJSONObject("data")
+            result.add(ThreadItem(
+                id=pair,
+                title=channel.optString("name").ifBlank { channel.optString("handle").ifBlank { "GEN Z VID member" } },
+                preview=latest?.optString("text") ?: "Start a conversation",
+                time=latest?.let { messageTime(it) } ?: "",
+                channelId=target,
+                avatar=channel.optString("logo"),
+                myChannelId=mine
+            ))
         }
+        return result.sortedByDescending { it.time }
     }
     suspend fun messages(threadId:String):List<ChatMessage> {
         ensureToken()
-        val result=request("GET","/rest/v1/socializor_messages?select=sender,text,created_at&thread_id=eq.$threadId&order=created_at.asc&limit=200")
-        val arr=JSONArray(result)
-        return (0 until arr.length()).map { i -> val m=arr.getJSONObject(i)
-            ChatMessage(m.optString("sender"),m.optString("text"),m.optString("created_at").take(16).replace("T"," "))
+        val mine=activeChannel()
+        if(mine.isBlank()) return emptyList()
+        val arr=genQuery("chats/$threadId/messages",JSONArray()
+            .put(JSONObject().put("kind","order").put("field","created_at").put("direction","asc"))
+            .put(JSONObject().put("kind","limit").put("value",200)))
+        return (0 until arr.length()).mapNotNull { i ->
+            val data=arr.optJSONObject(i)?.optJSONObject("data") ?: return@mapNotNull null
+            ChatMessage(data.optString("sender"),data.optString("text"),messageTime(data))
         }
     }
     suspend fun sendMessage(threadId:String,text:String) {
         ensureToken()
-        val body=JSONArray().put(JSONObject().put("thread_id",threadId).put("sender",userId).put("text",text))
-        withContext(Dispatchers.IO) {
-            val req=Request.Builder().url("$SB_URL/rest/v1/socializor_messages").header("apikey",SB_KEY)
-                .header("Authorization","Bearer $access").header("Content-Type","application/json")
-                .header("Prefer","return=minimal").post(body.toString().toRequestBody(jsonType)).build()
-            http.newCall(req).execute().use { if(!it.isSuccessful) throw IllegalStateException("Message not sent (${it.code})") }
-        }
+        val mine=activeChannel()
+        if(mine.isBlank()) throw IllegalStateException("Choose your GEN Z VID channel before messaging.")
+        val messageId=java.util.UUID.randomUUID().toString().replace("-","")
+        val operation=JSONObject().put("path","chats/$threadId/messages/$messageId")
+            .put("op","set").put("data",JSONObject()
+                .put("sender",mine).put("text",text)
+                .put("created_at",JSONObject().put("__op","serverTimestamp")))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
     }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
     private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
