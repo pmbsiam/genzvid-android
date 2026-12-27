@@ -80,6 +80,9 @@ fun SettingsCenterScreen(
     fun update(key: String, value: Boolean) {
         switches[key] = value
         prefs.edit().putBoolean(key, value).apply()
+        if(key == "search_history" && !value) {
+            context.getSharedPreferences("genzvid_search", Context.MODE_PRIVATE).edit().remove("history").apply()
+        }
     }
 
     Column(modifier.fillMaxSize().background(Color(0xFF090B12))) {
