@@ -3,13 +3,10 @@ package com.pmbsiam.genzvid
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,330 +25,378 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.TimeUnit
 
-// Native Jetpack Compose app entry point; this module never embeds the website in a WebView.
+private const val SB_URL = "https://qudvzcpdxxsmazcultpg.supabase.co"
+private const val SB_KEY = "sb_publishable_J4vs-cWLwZwcF_3i-NwndA_DnC7bNKH"
+private const val REDIRECT = "genzvid://login-callback"
 private val Ink = Color(0xFF090B12)
 private val Panel = Color(0xFF171B25)
 private val Accent = Color(0xFFFF315B)
 private val Muted = Color(0xFF9AA4B5)
+private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String)
+private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0)
+private data class ChatMessage(val sender:String,val text:String,val time:String)
+
+private class SupabaseStore(private val activity: ComponentActivity) {
+    private val prefs by lazy {
+        val key = MasterKey.Builder(activity).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(activity,"genzvid_session",key,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+    }
+    private var access = prefs.getString("access",null)
+    private var refresh = prefs.getString("refresh",null)
+    private var expires = prefs.getLong("expires",0L)
+    private var verifier: String? = prefs.getString("pkce_verifier",null)
+    val userId: String? get() = prefs.getString("user_id",null)
+    val email: String? get() = prefs.getString("email",null)
+    val signedIn: Boolean get() = !access.isNullOrBlank() && !userId.isNullOrBlank()
+
+    private fun saveSession(o:JSONObject) {
+        access=o.optString("access_token",null)
+        refresh=o.optString("refresh_token",refresh)
+        expires=System.currentTimeMillis()/1000 + o.optLong("expires_in",3600)
+        val user=o.optJSONObject("user") ?: JSONObject()
+        prefs.edit().putString("access",access).putString("refresh",refresh)
+            .putLong("expires",expires).putString("user_id",user.optString("id",userId))
+            .putString("email",user.optString("email",email)).apply()
+    }
+    private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true):String = withContext(Dispatchers.IO) {
+        val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
+            .header("Accept","application/json")
+        if(auth && !access.isNullOrBlank()) b.header("Authorization","Bearer $access")
+        else b.header("Authorization","Bearer $SB_KEY")
+        if(body!=null) b.header("Content-Type","application/json").method(method,body.toString().toRequestBody(jsonType))
+        else b.method(method, if(method=="GET") null else ByteArray(0).toRequestBody(null))
+        http.newCall(b.build()).execute().use { response ->
+            val result=response.body?.string().orEmpty()
+            if(!response.isSuccessful) throw IllegalStateException(JSONObject(result).optString("message", "Supabase request failed (${response.code})"))
+            result
+        }
+    }
+    suspend fun passwordLogin(email:String,password:String) {
+        val result=request("POST","/auth/v1/token?grant_type=password",JSONObject().put("email",email).put("password",password),false)
+        saveSession(JSONObject(result))
+    }
+    fun googleLogin() {
+        val bytes=ByteArray(48); SecureRandom().nextBytes(bytes)
+        verifier=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        prefs.edit().putString("pkce_verifier",verifier).apply()
+        val challenge=Base64.getUrlEncoder().withoutPadding().encodeToString(
+            MessageDigest.getInstance("SHA-256").digest(verifier!!.toByteArray()))
+        val url="$SB_URL/auth/v1/authorize?provider=google&redirect_to="+Uri.encode(REDIRECT)+
+            "&code_challenge=$challenge&code_challenge_method=s256"
+        activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
+    }
+    suspend fun handleDeepLink(uri:Uri?) {
+        val code=uri?.getQueryParameter("code") ?: return
+        val v=verifier ?: throw IllegalStateException("Login verification expired. Please try again.")
+        val result=request("POST","/auth/v1/token?grant_type=pkce",
+            JSONObject().put("auth_code",code).put("code_verifier",v),false)
+        saveSession(JSONObject(result))
+        prefs.edit().remove("pkce_verifier").apply(); verifier=null
+    }
+    private suspend fun ensureToken() {
+        if(access.isNullOrBlank()) return
+        if(expires > System.currentTimeMillis()/1000 + 90) return
+        val token=refresh ?: throw IllegalStateException("Please sign in again.")
+        val result=request("POST","/auth/v1/token?grant_type=refresh_token",JSONObject().put("refresh_token",token),false)
+        saveSession(JSONObject(result))
+    }
+    suspend fun feed(section:String):List<PostItem> {
+        ensureToken()
+        val select="id,user_id,kind,title,description,caption,author_name,author_avatar,created_at,attachments,thumbnail,tags,hashtags"
+        val result=request("GET","/rest/v1/socializor_posts?select=$select&order=created_at.desc&limit=60")
+        val arr=JSONArray(result); val all=(0 until arr.length()).map { i ->
+            val p=arr.getJSONObject(i)
+            PostItem(p.optString("id"),p.optString("author_name","GEN Z VID creator").ifBlank{"GEN Z VID creator"},
+                p.optString("title").ifBlank{p.optString("caption")},p.optString("description"),
+                p.optString("kind"),p.optString("author_avatar"))
+        }
+        return when(section.lowercase()) {
+            "music" -> all.filter { (it.kind+" "+it.title+" "+it.body).contains("music",true) }
+            "gaming" -> all.filter { (it.kind+" "+it.title+" "+it.body).contains("gaming",true) || (it.kind+" "+it.title+" "+it.body).contains("game",true) }
+            else -> all
+        }
+    }
+    suspend fun threads():List<ThreadItem> {
+        ensureToken()
+        val uid=userId ?: return emptyList()
+        val result=request("GET","/rest/v1/socializor_threads?select=id,name,kind,created_at&members=cs.%7B$uid%7D&order=created_at.desc&limit=50")
+        val arr=JSONArray(result)
+        return (0 until arr.length()).map { i ->
+            val t=arr.getJSONObject(i)
+            val id=t.optString("id")
+            val msgs=request("GET","/rest/v1/socializor_messages?select=text,created_at&thread_id=eq.$id&order=created_at.desc&limit=1")
+            val m=JSONArray(msgs).optJSONObject(0)
+            ThreadItem(id,t.optString("name").ifBlank{"Conversation"},m?.optString("text") ?: "Start a conversation",
+                m?.optString("created_at")?.take(16)?.replace("T"," ") ?: "")
+        }
+    }
+    suspend fun messages(threadId:String):List<ChatMessage> {
+        ensureToken()
+        val result=request("GET","/rest/v1/socializor_messages?select=sender,text,created_at&thread_id=eq.$threadId&order=created_at.asc&limit=200")
+        val arr=JSONArray(result)
+        return (0 until arr.length()).map { i -> val m=arr.getJSONObject(i)
+            ChatMessage(m.optString("sender"),m.optString("text"),m.optString("created_at").take(16).replace("T"," "))
+        }
+    }
+    suspend fun sendMessage(threadId:String,text:String) {
+        ensureToken()
+        val body=JSONArray().put(JSONObject().put("thread_id",threadId).put("sender",userId).put("text",text))
+        withContext(Dispatchers.IO) {
+            val req=Request.Builder().url("$SB_URL/rest/v1/socializor_messages").header("apikey",SB_KEY)
+                .header("Authorization","Bearer $access").header("Content-Type","application/json")
+                .header("Prefer","return=minimal").post(body.toString().toRequestBody(jsonType)).build()
+            http.newCall(req).execute().use { if(!it.isSuccessful) throw IllegalStateException("Message not sent (${it.code})") }
+        }
+    }
+    suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
+    private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
+}
 
 class MainActivity : ComponentActivity() {
+    private lateinit var store: SupabaseStore
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(9, 11, 18)
-        window.navigationBarColor = android.graphics.Color.rgb(9, 11, 18)
-        setContent { GenzVidApp() }
+        store=SupabaseStore(this)
+        window.statusBarColor=android.graphics.Color.rgb(9,11,18)
+        window.navigationBarColor=android.graphics.Color.rgb(9,11,18)
+        setContent { GenzVidApp(store, intent?.data) }
+    }
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        // The composable observes the updated activity intent and completes PKCE exchange.
+        setContent { GenzVidApp(store, intent.data) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GenzVidApp() {
+private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
+    val context= LocalContext.current
+    val scope= rememberCoroutineScope()
     var page by remember { mutableStateOf("Home") }
+    var section by remember { mutableStateOf("For you") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var loggedIn by remember { mutableStateOf(store.signedIn) }
+    var posts by remember { mutableStateOf<List<PostItem>>(emptyList()) }
+    var chats by remember { mutableStateOf<List<ThreadItem>>(emptyList()) }
+    var selectedChat by remember { mutableStateOf<ThreadItem?>(null) }
+    var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var cameraDenied by remember { mutableStateOf(false) }
+    var pendingCameraAction by remember { mutableStateOf("camera") }
     var showMenu by remember { mutableStateOf(false) }
-    val primaryTabs = listOf("Home", "Shorts", "Create", "Inbox", "You")
-    val pages = listOf(
-        "Home", "Explore", "Subscriptions", "Shorts", "Community", "Status",
-        "Inbox", "Friends", "Audio calls", "Video calls", "Group calls",
-        "Live", "Upload", "Create post", "Creator Studio", "Analytics",
-        "Your channel", "History", "Watch later", "Liked videos", "Playlists",
-        "Downloads", "Settings", "Permissions"
-    )
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = Ink, surface = Panel, primary = Accent,
-            onBackground = Color.White, onSurface = Color.White,
-            secondary = Color(0xFF8B7CFF)
-        )
-    ) {
-        Scaffold(
-            containerColor = Ink,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(30.dp).background(Accent, RoundedCornerShape(9.dp)), Alignment.Center) {
-                                Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
-                            }
-                            Spacer(Modifier.width(9.dp))
-                            Text("GEN Z", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text(" VID", color = Accent, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { page = "Search" }) { Icon(Icons.Filled.Search, "Search") }
-                        IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.NotificationsNone, "Notifications") }
-                        IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.Menu, "All sections") }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
-                )
-            },
-            bottomBar = {
-                NavigationBar(containerColor = Color(0xFF10141D), contentColor = Color.White) {
-                    primaryTabs.forEach { tab ->
-                        val icon = when (tab) {
-                            "Home" -> Icons.Filled.Home
-                            "Shorts" -> Icons.Filled.Bolt
-                            "Create" -> Icons.Filled.AddCircle
-                            "Inbox" -> Icons.Filled.ChatBubbleOutline
-                            else -> Icons.Filled.AccountCircle
-                        }
-                        NavigationBarItem(
-                            selected = page == tab,
-                            onClick = { page = tab },
-                            icon = { Icon(icon, contentDescription = tab) },
-                            label = { Text(tab, fontSize = 10.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Accent, indicatorColor = Color(0xFF38202B),
-                                selectedTextColor = Color.White, unselectedTextColor = Muted
-                            )
-                        )
-                    }
+
+    val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
+    }
+    val micLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if(granted) page="Live" else status="Microphone permission is required for live audio. Camera access remains available."
+    }
+    val videoLauncher= rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val uploadLauncher= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if(uri!=null) status="Selected file: $uri" }
+
+    LaunchedEffect(callback) {
+        if(callback!=null) try { store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home" }
+        catch(e:Exception){ status=e.message ?: "Login could not be completed" }
+    }
+    LaunchedEffect(loggedIn,section,page) {
+        if(loggedIn && page=="Home") try { posts=store.feed(section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
+        if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
+    }
+    LaunchedEffect(selectedChat?.id) {
+        selectedChat?.let { try { messages=store.messages(it.id) } catch(e:Exception){ status=e.message ?: "Messages could not load" } }
+    }
+
+    MaterialTheme(colorScheme=darkColorScheme(background=Ink,surface=Panel,primary=Accent,onSurface=Color.White,onBackground=Color.White)) {
+        Scaffold(containerColor=Ink,
+            topBar={ TopAppBar(title={Row(verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.size(30.dp).background(Accent,RoundedCornerShape(9.dp)),Alignment.Center){ Icon(Icons.Filled.PlayArrow,null,tint=Color.White) }
+                Spacer(Modifier.width(8.dp)); Text("GEN Z",fontWeight=FontWeight.Black); Text(" VID",color=Accent,fontWeight=FontWeight.Black)
+            }},actions={
+                if(loggedIn) TextButton(onClick={ scope.launch { try{store.signOut();loggedIn=false;status="Signed out"}catch(e:Exception){status=e.message.orEmpty()} } }) { Text("Sign out",color=Muted) }
+            },colors=TopAppBarDefaults.topAppBarColors(containerColor=Ink,titleContentColor=Color.White)) },
+            bottomBar={ NavigationBar(containerColor=Color(0xFF10141D)) {
+                listOf("Home","Shorts","+","Inbox","You").forEach { tab ->
+                    val icon=when(tab){"Home"->Icons.Filled.Home;"Shorts"->Icons.Filled.Bolt;"+"->Icons.Filled.AddCircle;"Inbox"->Icons.Filled.ChatBubbleOutline;else->Icons.Filled.AccountCircle}
+                    NavigationBarItem(selected=page==tab,onClick={
+                        if(tab=="+") { pendingCameraAction="camera"; cameraLauncher.launch(Manifest.permission.CAMERA) }
+                        else page=tab
+                    },icon={Icon(icon,contentDescription=tab)},label={Text(tab,fontSize=10.sp)},
+                        colors=NavigationBarItemDefaults.colors(selectedIconColor=Accent,indicatorColor=Color(0xFF38202B),selectedTextColor=Color.White,unselectedTextColor=Muted))
                 }
-            }
+            } }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                NativePage(page = page, onNavigate = { page = it })
+            when {
+                page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
+                    { busy=true; status=""; scope.launch { try{store.passwordLogin(email,password);loggedIn=true;status="Welcome back"}catch(e:Exception){status=e.message ?: "Sign in failed"};busy=false } },
+                    { try{store.googleLogin()}catch(e:Exception){status=e.message.orEmpty()} },
+                    section,{section=it},posts,Modifier.padding(padding))
+                page=="Inbox" && selectedChat!=null -> ChatScreen(selectedChat!!,messages,draft,{draft=it},status,
+                    { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
+                    { selectedChat=null;page="Inbox" },Modifier.padding(padding))
+                page=="Inbox" -> InboxScreen(chats,status,{ selectedChat=it },Modifier.padding(padding))
+                page=="Camera" -> CameraScreen(cameraDenied,status,
+                    { videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE)) },
+                    { page="Shorts"; videoLauncher.launch(Intent(MediaStore.ACTION_VIDEO_CAPTURE) ) },
+                    { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    { uploadLauncher.launch("*/*") },Modifier.padding(padding))
+                page=="Shorts" -> FeatureScreen("Shorts","Short-form video feed from GEN Z VID",Modifier.padding(padding))
+                page=="You" -> FeatureScreen("Your channel",if(loggedIn) "Signed in as ${store.email ?: ""}" else "Sign in to see your channel",Modifier.padding(padding))
+                page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
+                else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
         }
-        if (showMenu) {
-            ModalBottomSheet(onDismissRequest = { showMenu = false }, containerColor = Panel) {
-                Text("GEN Z VID", fontSize = 22.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 20.dp))
-                Text("All features", color = Muted, modifier = Modifier.padding(start = 20.dp, bottom = 12.dp))
-                LazyColumn(Modifier.heightIn(max = 560.dp)) {
-                    items(pages) { item ->
-                        ListItem(
-                            headlineContent = { Text(item) },
-                            leadingContent = { Icon(pageIcon(item), null, tint = if (page == item) Accent else Muted) },
-                            modifier = Modifier.clickable { page = item; showMenu = false },
-                            colors = ListItemDefaults.colors(containerColor = Panel)
-                        )
-                    }
+    }
+}
+
+@Composable
+private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,password:String,onPassword:(String)->Unit,status:String,busy:Boolean,onLogin:()->Unit,onGoogle:()->Unit,
+                       section:String,onSection:(String)->Unit,posts:List<PostItem>,modifier:Modifier=Modifier) {
+    LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        item { Text("Your world. Your stage.",fontSize=25.sp,fontWeight=FontWeight.Black); Text("Watch, create and connect.",color=Muted) }
+        if(!logged) item {
+            Surface(color=Panel,shape=RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Text("Sign in to GEN Z VID",fontSize=19.sp,fontWeight=FontWeight.Bold)
+                    OutlinedTextField(email,onEmail,label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(password,onPassword,label={Text("Password")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    Button(onClick=onLogin,enabled=!busy && email.isNotBlank() && password.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text(if(busy)"Signing in…" else "Sign in") }
+                    OutlinedButton(onClick=onGoogle,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.AccountCircle,null); Spacer(Modifier.width(8.dp)); Text("Continue with Google") }
+                    Text("Use the same account you use on the GEN Z VID website.",color=Muted,fontSize=12.sp)
                 }
-                Spacer(Modifier.height(24.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun NativePage(page: String, onNavigate: (String) -> Unit) {
-    when (page) {
-        "Permissions" -> PermissionCenter()
-        "Settings" -> SettingsPage(onNavigate)
-        "Create", "Upload" -> CreatePage(onNavigate)
-        "Live" -> FeatureLanding("Live Studio", "Start a broadcast, schedule a live, or manage an active stream.", listOf("Go live", "Schedule live", "Live control room"), onNavigate)
-        "Audio calls", "Video calls", "Group calls", "Friends", "Inbox" ->
-            FeatureLanding(page, "Private conversations, calls and group spaces.", listOf("Recent conversations", "Contacts", "Call history", "Start a new conversation"), onNavigate)
-        "Creator Studio", "Analytics" -> FeatureLanding(page, "Manage your channel and published content.", listOf("Content library", "Comments", "Audience", "Analytics", "Live control room"), onNavigate)
-        "You", "Your channel" -> FeatureLanding("Your channel", "Your profile, uploads, playlists and channel settings.", listOf("Your videos", "Playlists", "History", "Watch later", "Liked videos", "Creator Studio", "Settings"), onNavigate)
-        "History", "Watch later", "Liked videos", "Playlists", "Downloads" -> FeatureLanding(page, "Your personal library.", listOf("Videos", "Shorts", "Posts"), onNavigate)
-        "Search" -> FeatureLanding("Search GEN Z VID", "Find videos, channels, posts and creators.", listOf("Videos", "Channels", "Shorts", "Community posts"), onNavigate)
-        "Notifications" -> FeatureLanding("Notifications", "Your updates and activity will appear here after account connection.", listOf("Subscriptions", "Mentions", "Replies", "Live alerts"), onNavigate)
-        "Explore" -> FeatureLanding("Explore", "Discover what's happening across GEN Z VID.", listOf("Trending", "Music", "Gaming", "News", "Education", "Entertainment"), onNavigate)
-        "Subscriptions" -> FeatureLanding("Subscriptions", "Latest posts from channels you follow.", listOf("All", "Videos", "Shorts", "Live"), onNavigate)
-        "Shorts" -> FeatureLanding("Shorts", "Vertical short-form video experience.", listOf("For you", "Following", "Upload a Short"), onNavigate)
-        "Community" -> FeatureLanding("Community", "Posts, polls and conversations.", listOf("For you", "Following", "Create post"), onNavigate)
-        "Status" -> FeatureLanding("Status", "Temporary updates from your connections.", listOf("Recent status", "Your status", "Privacy"), onNavigate)
-        else -> HomePage(onNavigate)
-    }
-}
-
-@Composable
-private fun HomePage(onNavigate: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if(status.isNotBlank()) item { Text(status,color=Color(0xFFFFB7C5),fontSize=12.sp) }
         item {
-            Column {
-                Text("Your world. Your stage.", fontSize = 27.sp, fontWeight = FontWeight.Black)
-                Text("Watch, create and connect.", color = Muted)
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("For you", "Following", "Music", "Gaming").forEach {
-                    Surface(color = if (it == "For you") Accent else Panel, shape = CircleShape) {
-                        Text(it, modifier = Modifier.clickable { }.padding(horizontal = 15.dp, vertical = 9.dp), fontSize = 12.sp)
+            Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                listOf("For you","Music","Gaming").forEach { tab ->
+                    Surface(color=if(section==tab) Accent else Panel,shape=CircleShape,modifier=Modifier.clickable{onSection(tab)}) {
+                        Text(tab,color=Color.White,modifier=Modifier.padding(horizontal=16.dp,vertical=9.dp),fontWeight=FontWeight.SemiBold,fontSize=12.sp)
                     }
                 }
             }
         }
-        item { EmptyState("Your feed is ready", "Connect the native app to your GEN Z VID account to load real posts and recommendations.", Icons.Filled.PlayCircle) }
-        item { QuickActions(onNavigate) }
-    }
-}
-
-@Composable
-private fun QuickActions(onNavigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Create & connect", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionTile("Upload", Icons.Filled.Upload, Modifier.weight(1f)) { onNavigate("Upload") }
-            ActionTile("Go live", Icons.Filled.Podcasts, Modifier.weight(1f)) { onNavigate("Live") }
-            ActionTile("Call", Icons.Filled.VideoCall, Modifier.weight(1f)) { onNavigate("Video calls") }
-        }
-    }
-}
-
-@Composable
-private fun CreatePage(onNavigate: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Create", fontSize = 28.sp, fontWeight = FontWeight.Black) }
-        item { Text("Choose what you want to publish.", color = Muted) }
-        item { ActionTile("Upload video or image", Icons.Filled.Upload, Modifier.fillMaxWidth()) { onNavigate("Permissions") } }
-        item { ActionTile("Create a Short", Icons.Filled.Bolt, Modifier.fillMaxWidth()) { onNavigate("Shorts") } }
-        item { ActionTile("Write a community post", Icons.Filled.EditNote, Modifier.fillMaxWidth()) { onNavigate("Community") } }
-        item { ActionTile("Start a live stream", Icons.Filled.Podcasts, Modifier.fillMaxWidth()) { onNavigate("Live") } }
-    }
-}
-
-@Composable
-private fun SettingsPage(onNavigate: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item { Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Black) }
-        item { Text("Account, privacy, playback and device access.", color = Muted, modifier = Modifier.padding(bottom = 12.dp)) }
-        items(listOf("Account", "Privacy", "Notifications", "Playback", "Downloads", "Connection & permissions", "About GEN Z VID")) { item ->
-            ListItem(
-                headlineContent = { Text(item) },
-                supportingContent = { Text(if (item == "Connection & permissions") "Camera, microphone, location, contacts and more" else "Manage $item") },
-                leadingContent = { Icon(if (item.contains("permission")) Icons.Filled.Security else Icons.Filled.Settings, null, tint = Accent) },
-                modifier = Modifier.clickable { onNavigate(if (item == "Connection & permissions") "Permissions" else item) },
-                colors = ListItemDefaults.colors(containerColor = Ink)
-            )
-            HorizontalDivider(color = Panel)
-        }
-    }
-}
-
-@Composable
-private fun PermissionCenter() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var lastResult by remember { mutableStateOf("Permissions are requested only when you start the related feature.") }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val granted = result.filterValues { it }.keys.size
-        val denied = result.size - granted
-        lastResult = "$granted permission(s) granted · $denied denied"
-    }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        lastResult = if (uri != null) "Media selected. The app receives access only to the item you chose." else "No media selected."
-    }
-    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        lastResult = if (uri != null) "File selected." else "No file selected."
-    }
-    fun request(vararg permissions: String) {
-        val needed = permissions.filter { p ->
-            Build.VERSION.SDK_INT >= 23 && androidx.core.content.ContextCompat.checkSelfPermission(context, p) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        if (needed.isEmpty()) lastResult = "Already granted or not required on this Android version."
-        else permissionLauncher.launch(needed.toTypedArray())
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("Device permissions", fontSize = 27.sp, fontWeight = FontWeight.Black)
-            Text("GEN Z VID asks only when a feature needs access. You can deny any optional permission.", color = Muted)
-        }
-        item { Text(lastResult, color = Color(0xFF9FE3B0), fontSize = 13.sp) }
-        item { PermissionRow("Camera", "Record videos, take photos and video calls") { request(Manifest.permission.CAMERA) } }
-        item { PermissionRow("Microphone", "Voice messages, audio/video calls and live streaming") { request(Manifest.permission.RECORD_AUDIO) } }
-        item { PermissionRow("Location", "Add location to a post when you choose") { request(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION) } }
-        item { PermissionRow("Notifications", "Messages, replies, live and account alerts") {
-            if (Build.VERSION.SDK_INT >= 33) request(Manifest.permission.POST_NOTIFICATIONS) else lastResult = "Notification runtime permission is not required on this Android version."
-        } }
-        item { PermissionRow("Bluetooth", "Connect supported audio and nearby devices") {
-            if (Build.VERSION.SDK_INT >= 31) request(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            else lastResult = "Legacy Bluetooth does not use the Android 12 runtime permission dialog."
-        } }
-        item { PermissionRow("Contacts", "Find friends only when you choose to sync contacts") { request(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS) } }
-        item { PermissionRow("Calendar", "Add an event for a scheduled live stream") { request(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR) } }
-        item { PermissionRow("Media library access", "Optional access to images, videos and audio already on this device") {\n            if (Build.VERSION.SDK_INT >= 34) request(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)\n            else if (Build.VERSION.SDK_INT >= 33) request(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO)\n            else request(Manifest.permission.READ_EXTERNAL_STORAGE)\n        } }\n        item { PermissionRow("Full file access", "Optional advanced file-manager access. Android opens a special settings screen.") {\n            if (Build.VERSION.SDK_INT >= 30) context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName)))\n            else request(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)\n        } }\n        item { PermissionRow("Choose photos or videos", "Android system picker; no broad media-library permission needed") {
-            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-        } }
-        item { PermissionRow("Choose audio or a file", "Select only the file you want to upload") { documentPicker.launch(arrayOf("audio/*", "video/*", "image/*", "application/*")) } }
-        item { PermissionRow("Background service & call alerts", "Android manages ongoing uploads, playback, calls and live notifications with system-visible services.") {\n            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))\n            lastResult = "Background service capabilities are declared; individual services must be implemented before they can run."\n        } }\n        item { PermissionRow("NFC settings", "NFC is available only on supported devices; Android handles the permission") {
-            context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
-        } }
-        item { PermissionRow("App permission settings", "Review or revoke GEN Z VID access at any time") {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-        } }
-        item {
-            Text("Privacy note", fontWeight = FontWeight.Bold)
-            Text("SMS inbox, call logs, overlay drawing and silent screen capture are not requested because they are not needed for GEN Z VID social features. Full file access is optional and must be enabled manually in Android Settings. Screen sharing must use Android’s system capture confirmation.", color = Muted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun PermissionRow(title: String, description: String, onClick: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                Text(description, color = Muted, fontSize = 12.sp)
-            }
-            Icon(Icons.Filled.ChevronRight, null, tint = Accent)
-        }
-    }
-}
-
-@Composable
-private fun FeatureLanding(title: String, description: String, actions: List<String>, onNavigate: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(title, fontSize = 27.sp, fontWeight = FontWeight.Black) }
-        item { Text(description, color = Muted) }
-        item { EmptyState("$title", "This native screen is in the app shell. Its live data and actions will be connected to the existing GEN Z VID services in the integration phase.", pageIcon(title)) }
-        items(actions) { action ->
-            ListItem(
-                headlineContent = { Text(action) },
-                leadingContent = { Icon(Icons.Filled.ChevronRight, null, tint = Accent) },
-                modifier = Modifier.clickable {
-                    when (action.lowercase()) {
-                        "settings", "privacy" -> onNavigate("Settings")
-                        "creator studio", "live control room" -> onNavigate("Creator Studio")
-                        "upload video or image", "upload" -> onNavigate("Upload")
-                        else -> onNavigate(action)
+        if(posts.isEmpty()) item { EmptyCard(if(logged)"No posts available yet" else "Explore GEN Z VID","Sign in to load your personalised feed. Public posts appear here when available.") }
+        items(posts) { p ->
+            Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(34.dp).background(Accent,CircleShape),Alignment.Center){ Text(p.author.take(1).uppercase(),fontWeight=FontWeight.Bold) }
+                        Spacer(Modifier.width(9.dp)); Text(p.author,fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.weight(1f)); Text(p.kind,color=Muted,fontSize=11.sp)
                     }
-                },
-                colors = ListItemDefaults.colors(containerColor = Panel)
-            )
+                    if(p.title.isNotBlank()) Text(p.title,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                    if(p.body.isNotBlank()) Text(p.body,color=Muted,fontSize=13.sp)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun EmptyState(title: String, message: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.Start) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.height(12.dp))
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(message, color = Muted, fontSize = 13.sp)
+private fun InboxScreen(chats:List<ThreadItem>,status:String,onOpen:(ThreadItem)->Unit,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal=18.dp,vertical=12.dp)) {
+            Text("Chats",fontSize=27.sp,fontWeight=FontWeight.Black)
+            Text("Your messages",color=Muted)
+            if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=11.sp)
+        }
+        if(chats.isEmpty()) EmptyCard("No conversations yet","Your GEN Z VID chats will appear here when you start or receive a message.")
+        LazyColumn(contentPadding=PaddingValues(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            items(chats) { chat ->
+                Row(Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).background(Color(0xFF303849),CircleShape),Alignment.Center){ Icon(Icons.Filled.Person,null,tint=Color.White,modifier=Modifier.size(27.dp)) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(chat.title,fontWeight=FontWeight.Bold)
+                        Text(chat.preview,color=Muted,maxLines=1,fontSize=13.sp)
+                    }
+                    Text(chat.time.takeLast(5),color=Muted,fontSize=10.sp)
+                }
+                HorizontalDivider(color=Panel)
+            }
         }
     }
 }
 
 @Composable
-private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = modifier.clickable(onClick = onClick)) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(25.dp))
-            Spacer(Modifier.height(7.dp))
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,status:String,onSend:()->Unit,onBack:()->Unit,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(Panel).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=onBack){Icon(Icons.Filled.ArrowBack,null)}
+            Column { Text(chat.title,fontWeight=FontWeight.Bold); Text("GEN Z VID chat",color=Muted,fontSize=11.sp) }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(messages) { m ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start) {
+                    Surface(color=Panel,shape=RoundedCornerShape(16.dp)) { Column(Modifier.padding(11.dp)) {
+                        Text(m.text,color=Color.White); Text(m.time,color=Muted,fontSize=9.sp)
+                    } }
+                }
+            }
+        }
+        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
+        Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            OutlinedTextField(draft,onDraft,modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
+            IconButton(onClick=onSend){Icon(Icons.Filled.Send,null,tint=Accent)}
         }
     }
 }
 
-private fun pageIcon(page: String) = when (page) {
-    "Home" -> Icons.Filled.Home
-    "Explore" -> Icons.Filled.Explore
-    "Subscriptions" -> Icons.Filled.Subscriptions
-    "Shorts" -> Icons.Filled.Bolt
-    "Community" -> Icons.Filled.Groups
-    "Status" -> Icons.Filled.Circle
-    "Inbox" -> Icons.Filled.Chat
-    "Friends" -> Icons.Filled.People
-    "Live" -> Icons.Filled.Podcasts
-    "Upload", "Create" -> Icons.Filled.Upload
-    "Creator Studio", "Analytics" -> Icons.Filled.BarChart
-    "Settings", "Permissions" -> Icons.Filled.Settings
-    else -> Icons.Filled.VideoLibrary
+@Composable
+private fun CameraScreen(denied:Boolean,status:String,onVideo:()->Unit,onShort:()->Unit,onLive:()->Unit,onUpload:()->Unit,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text("Create",fontSize=28.sp,fontWeight=FontWeight.Black)
+        Text("Choose how you want to create.",color=Muted)
+        if(denied || status.contains("Camera permission",true)) Text("Camera permission is needed to record video. Enable it in Settings to continue.",color=Color(0xFFFFB7C5))
+        listOf(Triple("Live","Broadcast to your audience",Icons.Filled.Podcasts),Triple("Video","Record a video",Icons.Filled.Videocam),Triple("Shorts","Create a short vertical video",Icons.Filled.Bolt),Triple("Upload","Choose an existing file",Icons.Filled.Upload)).forEach { item ->
+            Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().clickable{
+                when(item.first){"Live"->onLive();"Video"->onVideo();"Shorts"->onShort();else->onUpload()}
+            }) { Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
+                Icon(item.third,null,tint=Accent,modifier=Modifier.size(30.dp)); Spacer(Modifier.width(15.dp))
+                Column { Text(item.first,fontWeight=FontWeight.Bold,fontSize=17.sp); Text(item.second,color=Muted,fontSize=12.sp) }
+                Spacer(Modifier.weight(1f)); Icon(Icons.Filled.ChevronRight,null,tint=Muted)
+            } }
+        }
+        Text("Microphone access is requested only when you choose Live.",color=Muted,fontSize=12.sp)
+    }
+}
+
+@Composable
+private fun FeatureScreen(title:String,description:String,modifier:Modifier=Modifier) {
+    Column(modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(title,fontSize=26.sp,fontWeight=FontWeight.Black); Text(description,color=Muted)
+    }
+}
+@Composable
+private fun EmptyCard(title:String,message:String) {
+    Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) { Text(title,fontWeight=FontWeight.Bold,fontSize=17.sp); Spacer(Modifier.height(5.dp)); Text(message,color=Muted,fontSize=13.sp) }
+    }
 }
