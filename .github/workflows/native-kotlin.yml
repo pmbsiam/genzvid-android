@@ -21,17 +21,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Configure preinstalled Android SDK
+      - name: Configure Android SDK
         shell: bash
         run: |
           set -euo pipefail
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$sdkmanager_bin"
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
-          echo "$sdk_root/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
-          test -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          echo "$(dirname "$sdkmanager_bin")" >> "$GITHUB_PATH"
           printf 'y\\n%.0s' {1..100} > "$RUNNER_TEMP/android-license-answers.txt"
-          "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --licenses < "$RUNNER_TEMP/android-license-answers.txt" > "$RUNNER_TEMP/android-licenses.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/android-licenses.log"; exit 1; }
+          "$sdkmanager_bin" --licenses < "$RUNNER_TEMP/android-license-answers.txt" > "$RUNNER_TEMP/android-licenses.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/android-licenses.log"; exit 1; }
+          "$sdkmanager_bin" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
