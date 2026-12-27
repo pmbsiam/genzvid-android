@@ -68,6 +68,7 @@ private data class PostItem(val id:String,val author:String,val title:String,val
 private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
 private data class ChatMessage(val sender:String,val text:String,val time:String)
 private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
+private data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
 
 private class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
@@ -351,6 +352,40 @@ private class SupabaseStore(private val activity: ComponentActivity) {
                 .put("created_at",JSONObject().put("__op","serverTimestamp")))
         request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
     }
+    suspend fun subscriptionUpdates():List<NoticeItem> {
+        ensureToken()
+        val mine=activeChannel()
+        if(mine.isBlank()) return emptyList()
+        val links=genQuery("links",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","follower").put("op","==").put("value",mine))
+            .put(JSONObject().put("kind","limit").put("value",50)))
+        val notices=mutableListOf<NoticeItem>()
+        val allowed=setOf("video","short","audio","image","community","status")
+        for(i in 0 until links.length()) {
+            val link=links.optJSONObject(i)?.optJSONObject("data") ?: continue
+            if(link.optString("mode")=="off") continue
+            val target=link.optString("target")
+            if(target.isBlank()) continue
+            runCatching { channelFeed(target,"home") }.getOrDefault(emptyList()).forEach { post ->
+                val kind=post.kind.lowercase()
+                if(kind in allowed) notices.add(NoticeItem(post.id,post.title.ifBlank { "New $kind update" },post.author+" · "+kind,kind))
+            }
+        }
+        // The website's notification center also includes direct mention rows.
+        runCatching {
+            val rows=JSONArray(request("GET","/rest/v1/genzvid_mentions?select=content_id,actor_channel_id,created_at&mentioned_channel_id=eq.$mine&order=created_at.desc&limit=50"))
+            for(i in 0 until rows.length()) {
+                val row=rows.optJSONObject(i) ?: continue
+                val id=row.optString("content_id")
+                if(id.isBlank()) continue
+                val content=genGet("content/$id") ?: continue
+                val actor=genGet("channels/"+row.optString("actor_channel_id"))
+                val created=runCatching { java.time.Instant.parse(row.optString("created_at")).toEpochMilli() }.getOrDefault(0L)
+                notices.add(NoticeItem(id,content.optString("title").ifBlank { "Mentioned you in a post" },(actor?.optString("name") ?: "Creator")+" · mention","mention",created))
+            }
+        }
+        return notices.distinctBy { it.kind+":"+it.id }.sortedByDescending { it.created }.take(120)
+    }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
     private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
 }
@@ -412,6 +447,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var darkThemeEnabled by remember { mutableStateOf(true) }
     var privacyMode by remember { mutableStateOf("Everyone") }
     var settingsDetail by remember { mutableStateOf("") }
+    var notices by remember { mutableStateOf<List<NoticeItem>>(emptyList()) }
 
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
@@ -436,6 +472,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     LaunchedEffect(loggedIn,section,page,channelMode) {
         if(loggedIn && page=="Home") try { posts=store.feed(section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
+        if(loggedIn && page=="Notifications") try { notices=store.subscriptionUpdates() } catch(e:Exception) { status=e.message ?: "Notifications could not load" }
         if(loggedIn && page=="Channel") try {
             channelProfile=store.myChannelProfile()
             channelPosts=channelProfile?.let { store.channelFeed(it.id,channelMode) } ?: emptyList()
