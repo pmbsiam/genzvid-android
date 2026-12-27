@@ -52,7 +52,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Notifications","Settings & help","In-app notifications","Notifications"),
         HubTool("Help & support","Settings & help","Private tickets, bugs, feedback and appeals","Help"),
         HubTool("How to use","Settings & help","Step-by-step user manual","How to use"),
-        HubTool("All features · 927","Settings & help","Every documented feature and its current status","Features"),
+        HubTool("All features · 929","Settings & help","Every documented feature and its current status","Features"),
         HubTool("Privacy Policy","Settings & help","Privacy information","Privacy Policy"),
         HubTool("Terms of Service","Settings & help","Terms for using the platform","Terms of Service"),
         HubTool("Community Guidelines","Settings & help","Content and community rules","Community Guidelines")
