@@ -216,6 +216,8 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
     }
+    val videoLauncher= rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val uploadLauncher= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if(uri!=null) status="Selected file: $uri" }
     val micLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) {
             when(pendingCameraAction) {
@@ -225,8 +227,6 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
             }
         } else status="Microphone permission is required only for recording or live audio. Camera access remains available."
     }
-    val videoLauncher= rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-    val uploadLauncher= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if(uri!=null) status="Selected file: $uri" }
 
     LaunchedEffect(callback) {
         if(callback!=null) try { store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home" }
