@@ -64,7 +64,7 @@ private val Muted = Color(0xFF9AA4B5)
 private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-private data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L,val mediaType:String="",val category:String="",val visibility:String="public")
+data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L,val mediaType:String="",val category:String="",val visibility:String="public")
 private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
 private data class ChatMessage(val sender:String,val text:String,val time:String)
 private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
@@ -470,7 +470,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         catch(e:Exception){ status=e.message ?: "Login could not be completed" }
     }
     LaunchedEffect(loggedIn,section,page,channelMode) {
-        if(loggedIn && page=="Home") try { posts=store.feed(section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
+        if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
         if(loggedIn && page=="Notifications") try { notices=store.subscriptionUpdates() } catch(e:Exception) { status=e.message ?: "Notifications could not load" }
         if(loggedIn && page=="Channel") try {
