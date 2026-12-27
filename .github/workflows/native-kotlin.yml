@@ -9,6 +9,9 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/native-kotlin.yml'
+concurrency:
+  group: genzvid-native-kotlin-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
