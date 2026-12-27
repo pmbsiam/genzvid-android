@@ -145,42 +145,68 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             data.optString("logo")
         } catch (_:Exception) { "" }
     }
+    private fun timestampMillis(value:Any?):Long = when(value) {
+        is Number -> value.toLong().let { if(it < 100000000000L) it * 1000L else it }
+        is JSONObject -> value.optLong("__timestamp",0L).let { if(it < 100000000000L) it * 1000L else it }
+        is String -> runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(0L)
+        else -> 0L
+    }
+    private fun mapPost(id:String,data:JSONObject):PostItem {
+        val title=data.optString("title").ifBlank { data.optString("description") }
+        return PostItem(
+            id=id,
+            author=data.optString("channel_name").ifBlank { "GEN Z VID creator" },
+            title=title,
+            body=data.optString("description"),
+            kind=data.optString("kind").ifBlank { data.optString("type","post") },
+            avatar=assetUrl(data.opt("channel_avatar")),
+            thumbnailUrl=assetUrl(data.opt("thumbnail")),
+            mediaUrl=assetUrl(data.opt("media_url")),
+            channelId=data.optString("channel_id"),
+            durationSeconds=data.optLong("duration_seconds",data.optLong("duration",0L))
+        )
+    }
     suspend fun feed(section:String):List<PostItem> {
         ensureToken()
-        // GEN Z VID website's canonical feed is gen_public_feed_page over gen_documents/catalog.
-        // socializor_posts belongs to the separate Socializor schema and must never power this feed.
-        val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
-            JSONObject().put("after_id","").put("page_size",36).put("kind_hint","all"))
-        val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
-        val mapped=(0 until items.length()).mapNotNull { index ->
-            val row=items.optJSONObject(index) ?: return@mapNotNull null
-            val data=row.optJSONObject("data") ?: return@mapNotNull null
-            val channelId=data.optString("channel_id")
-            val title=data.optString("title").ifBlank { data.optString("description") }
-            val description=data.optString("description")
-            val tags=data.optString("tags")
-            val category=data.optString("category")
-            val searchable="$title $description $tags $category ${data.optString("kind")}"
-            PostItem(
-                id=row.optString("id"),
-                author=data.optString("channel_name").ifBlank { "GEN Z VID creator" },
-                title=title,
-                body=description,
-                kind=data.optString("kind"),
-                avatar=data.optString("channel_avatar"),
-                thumbnailUrl=assetUrl(data.opt("thumbnail")),
-                mediaUrl=data.optString("media_url"),
-                channelId=channelId,
-                durationSeconds=data.optLong("duration_seconds",data.optLong("duration",0L))
-            ).let { post ->
-                when(section.lowercase()) {
-                    "music" -> if(searchable.contains("music",true)) post else null
-                    "gaming" -> if(searchable.contains("gaming",true) || searchable.contains("game",true)) post else null
-                    else -> post
-                }
+        val mapped=mutableListOf<PostItem>()
+        // Primary path used by the website's paginated public feed.
+        val primary=runCatching {
+            val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
+                JSONObject().put("after_id","").put("page_size",100).put("kind_hint","all"))
+            val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
+            for(index in 0 until items.length()) {
+                val row=items.optJSONObject(index) ?: continue
+                val data=row.optJSONObject("data") ?: continue
+                mapped.add(mapPost(row.optString("id"),data))
             }
         }
-        return mapped
+        // The website also has a compatibility path: catalog index -> content document.
+        // Keep that same fallback so older/legacy published posts are not hidden if the
+        // paginated RPC returns an empty page while the catalog still contains records.
+        if(mapped.isEmpty()) {
+            val catalog=genQuery("catalog",JSONArray().put(JSONObject().put("kind","limit").put("value",100)))
+            for(index in 0 until catalog.length()) {
+                val row=catalog.optJSONObject(index) ?: continue
+                val id=row.optString("path").substringAfterLast("/")
+                if(id.isBlank()) continue
+                val data=genGet("content/$id") ?: row.optJSONObject("data") ?: continue
+                val publishAt=timestampMillis(data.opt("publish_at"))
+                val expires=timestampMillis(data.opt("expires"))
+                val now=System.currentTimeMillis()
+                if(publishAt>0L && publishAt>now) continue
+                if(expires>0L && expires<=now) continue
+                mapped.add(mapPost(id,data))
+            }
+        }
+        if(primary.isFailure && mapped.isEmpty()) throw primary.exceptionOrNull()!!
+        return mapped.distinctBy { it.id }.filter { post ->
+            val searchable="${post.title} ${post.body} ${post.kind}"
+            when(section.lowercase()) {
+                "music" -> searchable.contains("music",true) || searchable.contains("audio",true)
+                "gaming" -> searchable.contains("gaming",true) || searchable.contains("game",true)
+                else -> true
+            }
+        }
     }
     private suspend fun genGet(path:String):JSONObject? {
         val result=request("POST","/rest/v1/rpc/gen_get",JSONObject().put("document_path",path))
@@ -192,7 +218,17 @@ private class SupabaseStore(private val activity: ComponentActivity) {
     }
     private suspend fun activeChannel():String {
         val uid=userId ?: return ""
-        return genGet("users/$uid")?.optString("active_channel").orEmpty()
+        val saved=genGet("users/$uid")?.optString("active_channel").orEmpty()
+        if(saved.isNotBlank()) return saved
+        // Match the website's sessionChannelReady behaviour: if no active channel
+        // was saved yet, use the first channel owned by this authenticated account.
+        val owned=genQuery("channels",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","owner_uid").put("op","==").put("value",uid))
+            .put(JSONObject().put("kind","limit").put("value",50)))
+        val first=owned.optJSONObject(0) ?: return ""
+        val path=first.optString("path")
+        val channelId=path.substringAfterLast("/")
+        return channelId
     }
     private fun messageTime(data:JSONObject):String {
         val value=data.opt("created_at")
@@ -334,6 +370,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 Box(Modifier.size(30.dp).background(Accent,RoundedCornerShape(9.dp)),Alignment.Center){ Icon(Icons.Filled.PlayArrow,null,tint=Color.White) }
                 Spacer(Modifier.width(8.dp)); Text("GEN Z",fontWeight=FontWeight.Black); Text(" VID",color=Accent,fontWeight=FontWeight.Black)
             }},actions={
+                TextButton(onClick={page="Features"}) { Text("All 927",color=Accent) }
                 if(loggedIn) TextButton(onClick={ scope.launch { try{store.signOut();loggedIn=false;status="Signed out"}catch(e:Exception){status=e.message.orEmpty()} } }) { Text("Sign out",color=Muted) }
             },colors=TopAppBarDefaults.topAppBarColors(containerColor=Ink,titleContentColor=Color.White)) },
             bottomBar={ NavigationBar(containerColor=Color(0xFF10141D)) {
@@ -348,6 +385,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
             } }
         ) { padding ->
             when {
+                page=="Features" -> FeatureCatalogScreen({page="Home"},Modifier.padding(padding))
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
                     { busy=true; status=""; scope.launch { try{store.passwordLogin(email,password);loggedIn=true;status="Welcome back"}catch(e:Exception){status=e.message ?: "Sign in failed"};busy=false } },
                     { try{store.googleLogin()}catch(e:Exception){status=e.message.orEmpty()} },
