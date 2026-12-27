@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+// Native Jetpack Compose app entry point; this module never embeds the website in a WebView.
 private val Ink = Color(0xFF090B12)
 private val Panel = Color(0xFF171B25)
 private val Accent = Color(0xFFFF315B)
