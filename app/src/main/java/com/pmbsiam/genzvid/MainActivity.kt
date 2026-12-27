@@ -2,6 +2,9 @@ package com.pmbsiam.genzvid
 
 import android.Manifest
 import android.content.Intent
+import android.app.PictureInPictureParams
+import android.util.Rational
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -354,9 +357,22 @@ private class SupabaseStore(private val activity: ComponentActivity) {
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: SupabaseStore
+    var playerForPip: ExoPlayer? = null
+    fun enterPlayerPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && playerForPip != null) {
+            val params=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build()
+            enterPictureInPictureMode(params)
+        }
+    }
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val enabled=getSharedPreferences("genzvid_settings", MODE_PRIVATE).getBoolean("pip", true)
+        if (enabled) enterPlayerPip()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store=SupabaseStore(this)
+        createGenZVidNotificationChannels(this)
         window.statusBarColor=android.graphics.Color.rgb(9,11,18)
         window.navigationBarColor=android.graphics.Color.rgb(9,11,18)
         setContent { GenzVidApp(store, intent?.data) }
@@ -395,12 +411,14 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var notificationsEnabled by remember { mutableStateOf(true) }
     var darkThemeEnabled by remember { mutableStateOf(true) }
     var privacyMode by remember { mutableStateOf("Everyone") }
+    var settingsDetail by remember { mutableStateOf("") }
 
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
     }
     val videoLauncher= rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val uploadLauncher= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if(uri!=null) status="Selected file: $uri" }
+    val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> status=if(granted) "Android notifications allowed" else "Notification permission was not granted" }
     val micLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) {
             when(pendingCameraAction) {
@@ -542,28 +560,48 @@ private fun formatDuration(seconds:Long):String {
 @Composable
 private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Modifier) {
     val context=LocalContext.current
-    val player=remember(post.mediaUrl) {
-        ExoPlayer.Builder(context).build().apply {
+    val activity=context as? MainActivity
+    val mediaType=post.mediaType.lowercase().ifBlank { post.kind.lowercase() }
+    val isImage=mediaType=="image" || mediaType=="photo" || post.kind.equals("image",true)
+    val player=remember(post.mediaUrl,isImage) {
+        if(isImage || post.mediaUrl.isBlank()) null else ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(post.mediaUrl))
             prepare()
             playWhenReady=true
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        activity?.playerForPip=player
+        onDispose { if(activity?.playerForPip===player) activity.playerForPip=null; player?.release() }
+    }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) { Icon(Icons.Filled.ArrowBack,null) }
-            Text("GEN Z VID",fontWeight=FontWeight.Bold)
+            Text(if(isImage) "Photo viewer" else if(mediaType=="audio" || post.kind.equals("audio",true)) "Audio player" else "GEN Z VID",fontWeight=FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            if(player!=null && Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) {
+                TextButton(onClick={ activity?.enterPlayerPip() }) { Text("PiP",color=Accent,fontWeight=FontWeight.Bold) }
+            }
         }
-        AndroidView(factory={ ctx -> PlayerView(ctx).apply { this.player=player; useController=true } },
-            update={ it.player=player },modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
+        if(isImage) {
+            AsyncImage(model=post.mediaUrl,contentDescription=post.title,contentScale=ContentScale.Fit,
+                modifier=Modifier.fillMaxWidth().weight(1f).background(Color.Black))
+        } else if(player!=null) {
+            AndroidView(factory={ ctx -> PlayerView(ctx).apply { this.player=player; useController=true; controllerAutoShow=true } },
+                update={ it.player=player },modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
+            if(mediaType=="audio" || post.kind.equals("audio",true)) {
+                Text("Audio playback · Use the player controls for pause, seek and volume.",color=Muted,fontSize=12.sp,modifier=Modifier.padding(16.dp))
+            }
+        } else {
+            EmptyCard("Media unavailable","This post does not contain a playable media URL.")
+        }
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(post.title,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Text(post.title,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.White)
             Row(verticalAlignment=Alignment.CenterVertically) {
                 if(post.avatar.isNotBlank()) AsyncImage(model=post.avatar,contentDescription=post.author,modifier=Modifier.size(42.dp).background(Panel,CircleShape),contentScale=ContentScale.Crop)
                 else Box(Modifier.size(42.dp).background(Accent,CircleShape),Alignment.Center) { Text(post.author.take(1),fontWeight=FontWeight.Bold) }
                 Spacer(Modifier.width(10.dp))
-                Column { Text(post.author,fontWeight=FontWeight.Bold); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
+                Column { Text(post.author,fontWeight=FontWeight.Bold,color=Color.White); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
             }
             if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted)
         }
