@@ -80,7 +80,7 @@ private fun ApiServiceCard(service:ApiServiceSpec,prefs:SharedPreferences?) {
     var endpoint by remember(service.id) { mutableStateOf(prefs?.getString("${service.id}_endpoint","") ?: "") }
     var secret by remember(service.id) { mutableStateOf(prefs?.getString("${service.id}_secret","") ?: "") }
     var saved by remember(service.id) { mutableStateOf(false) }
-    val configured=endpoint.isNotBlank() && secret.isNotBlank()
+    val configured=prefs?.getString("${service.id}_endpoint","").orEmpty().isNotBlank() && prefs?.getString("${service.id}_secret","").orEmpty().isNotBlank()
     Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth().clickable { expanded=!expanded }) {
