@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -261,7 +262,7 @@ private fun PermissionCenter() {
         item { PermissionRow("Contacts", "Find friends only when you choose to sync contacts") { request(Manifest.permission.READ_CONTACTS) } }
         item { PermissionRow("Calendar", "Add an event for a scheduled live stream") { request(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR) } }
         item { PermissionRow("Choose photos or videos", "Android system picker; no broad media-library permission needed") {
-            photoPicker.launch(ActivityResultContracts.PickVisualMedia.Request(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         } }
         item { PermissionRow("Choose audio or a file", "Select only the file you want to upload") { documentPicker.launch(arrayOf("audio/*", "video/*", "image/*", "application/*")) } }
         item { PermissionRow("NFC settings", "NFC is available only on supported devices; Android handles the permission") {
