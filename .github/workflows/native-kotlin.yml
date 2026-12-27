@@ -39,29 +39,16 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Generate debug signing certificate fingerprints
-        shell: bash
-        run: |
-          set -euo pipefail
-          gradle --no-daemon signingReport | tee signing-report.txt
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | tee debug-certificate.txt
-          sha1sum <(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android) | awk '{print "SHA-1 (hex): " toupper($1)}' | tee -a debug-certificate.txt
-          openssl dgst -sha256 <(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android) | tee -a debug-certificate.txt
       - name: Build native debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload signing fingerprints
-        uses: actions/upload-artifact@v4
-        with:
-          name: GEN-Z-VID-Android-debug-certificate
-          path: |
-            signing-report.txt
-            debug-certificate.txt
-          if-no-files-found: error
-          retention-days: 90
+      - name: Verify APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 5
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: GEN-Z-VID-Native-Kotlin-debug
+          name: GEN-Z-VID-Android-v2.1.0
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
