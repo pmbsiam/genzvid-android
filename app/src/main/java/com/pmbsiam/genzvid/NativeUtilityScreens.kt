@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
@@ -45,7 +46,20 @@ fun queueGenZVidDownload(context:Context,url:String,title:String):Long {
 
 @Composable
 fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=Modifier) {
+    val context=LocalContext.current
+    val prefs=remember { context.getSharedPreferences("genzvid_search",Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
+    val history= remember { mutableStateListOf<String>().apply {
+        addAll(prefs.getStringSet("history", emptySet()).orEmpty().toList().take(12))
+    } }
+    fun saveSearch(value:String) {
+        val clean=value.trim()
+        if(clean.isBlank()) return
+        history.remove(clean)
+        history.add(0,clean)
+        while(history.size>12) history.removeAt(history.lastIndex)
+        prefs.edit().putStringSet("history",history.toSet()).apply()
+    }
     val filtered=remember(posts,query) {
         if(query.isBlank()) posts else posts.filter {
             "${it.title} ${it.body} ${it.author} ${it.kind} ${it.category}".contains(query.trim(),true)
@@ -58,15 +72,32 @@ fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=
             modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp),
             leadingIcon={Icon(Icons.Filled.Search,null)},
             label={Text("Search videos, creators and posts")},
-            keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search)
+            keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+            keyboardActions=KeyboardActions(onSearch={saveSearch(query)})
         )
+        if(history.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(start=14.dp,end=8.dp,top=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("Recent searches",color=Color(0xFF9AA4B5),fontSize=11.sp,modifier=Modifier.weight(1f))
+                TextButton(onClick={history.clear();prefs.edit().remove("history").apply()}) { Text("Clear history",fontSize=10.sp) }
+            }
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding=PaddingValues(horizontal=12.dp),
+                horizontalArrangement=Arrangement.spacedBy(6.dp)
+            ) {
+                items(history) { item ->
+                    FilterChip(selected=query==item,onClick={query=item},label={Text(item,maxLines=1,fontSize=10.sp)})
+                }
+            }
+        }
         Text("${filtered.size} results from loaded feed",color=Color(0xFF9AA4B5),fontSize=11.sp,modifier=Modifier.padding(16.dp))
         if(filtered.isEmpty()) {
             Text(if(posts.isEmpty()) "Load the feed after signing in to search your content." else "No matching results.",color=Color.White,modifier=Modifier.padding(18.dp))
         } else {
             LazyColumn(contentPadding=PaddingValues(horizontal=12.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(filtered,key={it.id}) { post ->
-                    Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().clickable { onOpen(post) }) {
+                    Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().clickable {
+                        saveSearch(query);onOpen(post)
+                    }) {
                         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(post.title.ifBlank { "Untitled ${post.kind}" },color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
                             Text(post.author+" · "+post.kind,color=Color(0xFFFF9BAF),fontSize=11.sp)
