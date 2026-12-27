@@ -85,7 +85,8 @@ fun SettingsCenterScreen(
     Column(modifier.fillMaxSize().background(Color(0xFF090B12))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick=onBack) { Text("‹ Back", color=Color(0xFFFF6684)) }
-            Text(if(detail.isBlank()) "Settings" else detail.removePrefix("legal:"), fontSize=22.sp, fontWeight=FontWeight.Black, color=Color.White)
+            val heading=when(detail) { "legal:terms-of-service" -> "Terms & Conditions"; "legal:privacy-policy" -> "Privacy Policy"; "legal:community-guidelines" -> "Community Guidelines"; "legal:copyright-policy" -> "Copyright Policy"; "legal:about" -> "About GEN Z VID"; "legal:how-to-use" -> "How to use GEN Z VID"; else -> detail }
+            Text(if(detail.isBlank()) "Settings" else heading, fontSize=22.sp, fontWeight=FontWeight.Black, color=Color.White)
         }
         when {
             detail.isBlank() -> LazyColumn(
@@ -106,14 +107,14 @@ fun SettingsCenterScreen(
                         SettingsRow(entry.title,entry.subtitle,entry.icon) { onOpenDetail(entry.detail) }
                     }
                 }
-                item { Text("LEGAL & INFORMATION",color=Color(0xFFFF9BAF),fontSize=11.sp,fontWeight=FontWeight.Bold) }
-                items(legalEntries) { (title,id) ->
-                    SettingsRow(title,"Read $title inside the app",Icons.Filled.Description) { onOpenDetail("legal:$id") }
-                }
                 item {
                     OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Logout,null); Spacer(Modifier.width(8.dp)); Text("Sign out")
                     }
+                }
+                item { Text("LEGAL & INFORMATION",color=Color(0xFFFF9BAF),fontSize=11.sp,fontWeight=FontWeight.Bold) }
+                items(legalEntries) { (title,id) ->
+                    SettingsRow(title,"Read $title inside the app",Icons.Filled.Description) { onOpenDetail("legal:$id") }
                 }
             }
             detail.startsWith("legal:") -> LegalInfoScreen(detail.removePrefix("legal:"))
