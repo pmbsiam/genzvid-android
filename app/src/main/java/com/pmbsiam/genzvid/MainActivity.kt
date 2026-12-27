@@ -509,6 +509,13 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Hub" -> AppHubScreen({ destination ->
                     when(destination) {
                         "Upload" -> { page="Camera"; uploadLauncher.launch("*/*") }
+                        "Notification settings" -> { settingsDetail="Notifications"; page="SettingsDetail" }
+                        "Terms of Service" -> { settingsDetail="legal:terms-of-service"; page="SettingsDetail" }
+                        "Privacy Policy" -> { settingsDetail="legal:privacy-policy"; page="SettingsDetail" }
+                        "Community Guidelines" -> { settingsDetail="legal:community-guidelines"; page="SettingsDetail" }
+                        "Copyright Policy" -> { settingsDetail="legal:copyright-policy"; page="SettingsDetail" }
+                        "About" -> { settingsDetail="legal:about"; page="SettingsDetail" }
+                        "How to use" -> { settingsDetail="legal:how-to-use"; page="SettingsDetail" }
                         else -> page=destination
                     }
                 },Modifier.padding(padding))
