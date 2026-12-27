@@ -51,6 +51,10 @@ fun NotificationsScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Text("${visible.size} updates",color=Color(0xFF9AA4B5),fontSize=12.sp)
             Spacer(Modifier.weight(1f))
+            TextButton(onClick={
+                prefs.edit().apply { notices.forEach { putBoolean(it.kind+":"+it.id,true) } }.apply()
+                revision++
+            },enabled=notices.isNotEmpty()) { Text("Mark all read",fontSize=10.sp) }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("Unread only",color=Color.White,fontSize=12.sp)
                 Switch(checked=unreadOnly,onCheckedChange={unreadOnly=it})
