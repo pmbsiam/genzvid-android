@@ -522,6 +522,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="API connections" -> ApiConnectionsScreen(Modifier.padding(padding))
                 page=="Search" -> SearchScreen(posts,{ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
                 page=="Downloads" -> DownloadsScreen(Modifier.padding(padding))
+                page=="Video editor" -> VideoEditorScreen(Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
                     notices,status,{ page="Hub" },
                     { scope.launch { try { notices=store.subscriptionUpdates(); status="Notifications refreshed" } catch(e:Exception) { status=e.message ?: "Notifications could not refresh" } } },
