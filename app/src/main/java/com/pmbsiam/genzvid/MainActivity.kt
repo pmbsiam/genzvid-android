@@ -432,6 +432,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 Box(Modifier.size(30.dp).background(Accent,RoundedCornerShape(9.dp)),Alignment.Center){ Icon(Icons.Filled.PlayArrow,null,tint=Color.White) }
                 Spacer(Modifier.width(8.dp)); Text("GEN Z",fontWeight=FontWeight.Black); Text(" VID",color=Accent,fontWeight=FontWeight.Black)
             }},actions={
+                TextButton(onClick={page="Hub"}) { Text("Apps",color=Muted) }
                 if(loggedIn) TextButton(onClick={page="Channel"}) { Text("Channel",color=Muted) }
                 TextButton(onClick={page="Features"}) { Text("All 927",color=Accent) }
                 if(loggedIn) TextButton(onClick={ scope.launch { try{store.signOut();loggedIn=false;status="Signed out"}catch(e:Exception){status=e.message.orEmpty()} } }) { Text("Sign out",color=Muted) }
@@ -449,6 +450,12 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         ) { padding ->
             when {
                 page=="Features" -> FeatureCatalogScreen({page="Home"},Modifier.padding(padding))
+                page=="Hub" -> AppHubScreen({ destination ->
+                    when(destination) {
+                        "Upload" -> { page="Camera"; uploadLauncher.launch("*/*") }
+                        else -> page=destination
+                    }
+                },Modifier.padding(padding))
                 page=="Channel" -> ChannelScreen(channelProfile,channelMode,{ channelMode=it },channelPosts,status,
                     { post -> selectedPost=post; page="Player" },{ page="Home" },Modifier.padding(padding))
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
