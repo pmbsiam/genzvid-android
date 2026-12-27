@@ -537,7 +537,23 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     { uploadLauncher.launch("*/*") },Modifier.padding(padding))
                 page=="Shorts" -> FeatureScreen("Shorts","Short-form video feed from GEN Z VID",Modifier.padding(padding))
                 page=="You" -> YouScreen(store.email ?: "",loggedIn,{page="Settings"},{ scope.launch { try { store.signOut(); loggedIn=false; page="Home"; status="Signed out" } catch(e:Exception) { status="Could not sign out. Please try again." } } },Modifier.padding(padding))
-                page=="Settings" -> SettingsScreen(notificationsEnabled,{notificationsEnabled=it},darkThemeEnabled,{darkThemeEnabled=it},privacyMode,{privacyMode=it},{ scope.launch { try { store.signOut(); loggedIn=false; page="Home"; status="Signed out" } catch(e:Exception) { status="Could not sign out. Please try again." } } },Modifier.padding(padding))
+                page=="Settings" || page=="SettingsDetail" -> SettingsCenterScreen(
+                    detail=if(page=="Settings") "" else settingsDetail,
+                    onOpenDetail={ settingsDetail=it; page="SettingsDetail" },
+                    onBack={
+                        if(page=="SettingsDetail") { settingsDetail=""; page="Settings" }
+                        else page="You"
+                    },
+                    onSignOut={ scope.launch {
+                        try { store.signOut(); loggedIn=false; settingsDetail=""; page="Home"; status="Signed out" }
+                        catch(e:Exception) { status="Could not sign out. Please try again." }
+                    } },
+                    onRequestNotificationPermission={
+                        if(Build.VERSION.SDK_INT>=33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else status="Android notifications are available on this device."
+                    },
+                    modifier=Modifier.padding(padding)
+                )
                 page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
