@@ -472,7 +472,7 @@ private fun InboxScreen(chats:List<ThreadItem>,status:String,onOpen:(ThreadItem)
         LazyColumn(contentPadding=PaddingValues(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             items(chats) { chat ->
                 Row(Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).background(Color(0xFF303849),CircleShape),Alignment.Center){ Icon(Icons.Filled.Person,null,tint=Color.White,modifier=Modifier.size(27.dp)) }
+                    if(chat.avatar.isNotBlank()) AsyncImage(model=chat.avatar,contentDescription=chat.title,modifier=Modifier.size(52.dp).background(Color(0xFF303849),CircleShape),contentScale=ContentScale.Crop) else Box(Modifier.size(52.dp).background(Color(0xFF303849),CircleShape),Alignment.Center){ Icon(Icons.Filled.Person,null,tint=Color.White,modifier=Modifier.size(27.dp)) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text(chat.title,fontWeight=FontWeight.Bold)
@@ -495,7 +495,7 @@ private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,o
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items(messages) { m ->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.sender==chat.myChannelId) Arrangement.End else Arrangement.Start) {
                     Surface(color=Panel,shape=RoundedCornerShape(16.dp)) { Column(Modifier.padding(11.dp)) {
                         Text(m.text,color=Color.White); Text(m.time,color=Muted,fontSize=9.sp)
                     } }
