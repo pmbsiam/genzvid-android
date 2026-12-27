@@ -10,8 +10,8 @@ android {
         applicationId = "com.pmbsiam.genzvid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.0.0-native"
+        versionCode = 8
+        versionName = "2.1.0"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -30,5 +30,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
