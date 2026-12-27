@@ -43,13 +43,13 @@ object GatewayClient {
         "external" to listOf("/v1/integrations")
     )
 
-    fun load(context: Context, serviceId: String): GatewayConfig {
+    fun load(context: Context, serviceId: String): GatewayConfig = runCatching {
         val prefs = preferences(context)
-        return GatewayConfig(
+        GatewayConfig(
             prefs.getString("${serviceId}_endpoint", "").orEmpty().trim().trimEnd('/'),
             prefs.getString("${serviceId}_client_token", "").orEmpty()
         )
-    }
+    }.getOrDefault(GatewayConfig("", ""))
 
     fun save(context: Context, serviceId: String, baseUrl: String, clientToken: String) {
         val normalized = baseUrl.trim().trimEnd('/')
