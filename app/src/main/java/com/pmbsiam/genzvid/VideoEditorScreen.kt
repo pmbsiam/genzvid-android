@@ -2,6 +2,7 @@ package com.pmbsiam.genzvid
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -77,7 +78,7 @@ private suspend fun trimVideoCopy(context: Context, uri: Uri, startMs: Long, end
         if(rotation in listOf(0,90,180,270)) muxer.setOrientationHint(rotation)
         muxer.start();muxerStarted=true
         val buffer=ByteBuffer.allocateDirect(maxInput)
-        val info=MediaMuxer.BufferInfo()
+        val info=MediaCodec.BufferInfo()
         val startUs=startMs*1000L
         val endUs=endMs*1000L
         extractor.seekTo(startUs,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
