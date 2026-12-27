@@ -118,6 +118,7 @@ fun SettingsCenterScreen(
                 }
             }
             detail.startsWith("legal:") -> LegalInfoScreen(detail.removePrefix("legal:"))
+            detail == "API connections" -> ApiConnectionsScreen(Modifier.weight(1f))
             detail == "Notifications" -> LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { SettingsIntro("Notification preferences","Choose which alerts this device is allowed to show. Server push delivery still depends on the website notification service being connected.") }
                 item { SettingsSwitch("Messages","New direct messages","push_messages",switches,::update) }
@@ -172,7 +173,6 @@ fun SettingsCenterScreen(
                         item { Text("Configure the VPS, Telegram storage gateway, push delivery, media processing, AI and payment service endpoints. Credentials are stored encrypted on this device; services remain inactive until their backend integration is implemented.",color=Color.White) }
                         item { Button(onClick={onOpenDetail("API connections")},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Link,null); Spacer(Modifier.width(8.dp)); Text("Open API & service connections") } }
                     }
-                    "API connections" -> item { ApiConnectionsScreen(Modifier.fillMaxWidth().heightIn(min=500.dp)) }
                 }
             }
         }
