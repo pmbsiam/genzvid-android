@@ -27,6 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -243,6 +249,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var posts by remember { mutableStateOf<List<PostItem>>(emptyList()) }
     var chats by remember { mutableStateOf<List<ThreadItem>>(emptyList()) }
     var selectedChat by remember { mutableStateOf<ThreadItem?>(null) }
+    var selectedPost by remember { mutableStateOf<PostItem?>(null) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var cameraDenied by remember { mutableStateOf(false) }
@@ -299,7 +306,8 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
                     { busy=true; status=""; scope.launch { try{store.passwordLogin(email,password);loggedIn=true;status="Welcome back"}catch(e:Exception){status=e.message ?: "Sign in failed"};busy=false } },
                     { try{store.googleLogin()}catch(e:Exception){status=e.message.orEmpty()} },
-                    section,{section=it},posts,Modifier.padding(padding))
+                    section,{section=it},posts,{ post -> selectedPost=post; page="Player" },{ status="This item has no playable video URL yet." },Modifier.padding(padding))
+                page=="Player" && selectedPost!=null -> VideoPlayerScreen(selectedPost!!,{ selectedPost=null; page="Home" },Modifier.padding(padding))
                 page=="Inbox" && selectedChat!=null -> ChatScreen(selectedChat!!,messages,draft,{draft=it},status,
                     { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
                     { selectedChat=null;page="Inbox" },Modifier.padding(padding))
@@ -320,7 +328,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
 
 @Composable
 private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,password:String,onPassword:(String)->Unit,status:String,busy:Boolean,onLogin:()->Unit,onGoogle:()->Unit,
-                       section:String,onSection:(String)->Unit,posts:List<PostItem>,modifier:Modifier=Modifier) {
+                       section:String,onSection:(String)->Unit,posts:List<PostItem>,onOpenPost:(PostItem)->Unit,onUnavailable:()->Unit,modifier:Modifier=Modifier) {
     LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item { Text("Your world. Your stage.",fontSize=25.sp,fontWeight=FontWeight.Black); Text("Watch, create and connect.",color=Muted) }
         if(!logged) item {
@@ -347,17 +355,61 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
         }
         if(posts.isEmpty()) item { EmptyCard(if(logged)"No posts available yet" else "Explore GEN Z VID","Sign in to load your personalised feed. Public posts appear here when available.") }
         items(posts) { p ->
-            Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+            Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().clickable { if(p.mediaUrl.isNotBlank()) onOpenPost(p) else onUnavailable() }) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(34.dp).background(Accent,CircleShape),Alignment.Center){ Text(p.author.take(1).uppercase(),fontWeight=FontWeight.Bold) }
                         Spacer(Modifier.width(9.dp)); Text(p.author,fontWeight=FontWeight.Bold)
                         Spacer(Modifier.weight(1f)); Text(p.kind,color=Muted,fontSize=11.sp)
                     }
+                    if(p.thumbnailUrl.isNotBlank()) {
+                        Box(Modifier.fillMaxWidth().height(205.dp)) {
+                            AsyncImage(model=p.thumbnailUrl,contentDescription=p.title,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
+                            if(p.durationSeconds>0) Surface(color=Color(0xCC000000),shape=RoundedCornerShape(5.dp),modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+                                Text(formatDuration(p.durationSeconds),color=Color.White,fontSize=11.sp,modifier=Modifier.padding(horizontal=6.dp,vertical=3.dp))
+                            }
+                        }
+                    }
                     if(p.title.isNotBlank()) Text(p.title,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                    if(p.body.isNotBlank()) Text(p.body,color=Muted,fontSize=13.sp)
+                    if(p.body.isNotBlank() && p.body!=p.title) Text(p.body,color=Muted,fontSize=13.sp)
                 }
             }
+        }
+    }
+}
+
+private fun formatDuration(seconds:Long):String {
+    val total=seconds.coerceAtLeast(0L)
+    return String.format("%d:%02d",total/60,total%60)
+}
+
+@Composable
+private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Modifier) {
+    val context=LocalContext.current
+    val player=remember(post.mediaUrl) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(post.mediaUrl))
+            prepare()
+            playWhenReady=true
+        }
+    }
+    DisposableEffect(player) { onDispose { player.release() } }
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(Panel),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=onBack) { Icon(Icons.Filled.ArrowBack,null) }
+            Text("GEN Z VID",fontWeight=FontWeight.Bold)
+        }
+        AndroidView(factory={ ctx -> PlayerView(ctx).apply { this.player=player; useController=true } },
+            update={ it.player=player },modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(post.title,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                if(post.avatar.isNotBlank()) AsyncImage(model=post.avatar,contentDescription=post.author,modifier=Modifier.size(42.dp).background(Panel,CircleShape),contentScale=ContentScale.Crop)
+                else Box(Modifier.size(42.dp).background(Accent,CircleShape),Alignment.Center) { Text(post.author.take(1),fontWeight=FontWeight.Bold) }
+                Spacer(Modifier.width(10.dp))
+                Column { Text(post.author,fontWeight=FontWeight.Bold); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
+            }
+            if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted)
         }
     }
 }
