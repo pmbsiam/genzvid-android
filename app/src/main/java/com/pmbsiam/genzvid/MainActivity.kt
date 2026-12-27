@@ -637,6 +637,78 @@ private fun SettingsScreen(notifications:Boolean,onNotifications:(Boolean)->Unit
 }
 
 @Composable
+private fun ChannelScreen(
+    profile:ChannelProfile?,
+    mode:String,
+    onMode:(String)->Unit,
+    posts:List<PostItem>,
+    status:String,
+    onOpenPost:(PostItem)->Unit,
+    onBack:()->Unit,
+    modifier:Modifier=Modifier
+) {
+    val tabs=listOf(
+        "home" to "Home","video" to "Videos","short" to "Shorts","audio" to "Audio",
+        "image" to "Images","text" to "Posts","community" to "Community","status" to "Status",
+        "collections" to "Playlists","show" to "Shows","course" to "Courses",
+        "podcast" to "Podcasts","broadcast" to "Broadcasts"
+    )
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            TextButton(onClick=onBack) { Text("‹ Back") }
+            Text("Your channel",fontSize=22.sp,fontWeight=FontWeight.Black,color=Color.White)
+        }
+        if(profile==null) {
+            EmptyCard("No channel selected","Sign in with the same GEN Z VID account and create or select a channel on the website first.")
+        } else {
+            if(profile.banner.isNotBlank()) AsyncImage(
+                model=profile.banner,contentDescription="Channel banner",
+                contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().height(130.dp)
+            ) else Box(Modifier.fillMaxWidth().height(90.dp).background(Panel),Alignment.Center) {
+                Text("GEN Z VID",color=Muted,fontWeight=FontWeight.Black,fontSize=20.sp)
+            }
+            Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(profile.logo.isNotBlank()) AsyncImage(model=profile.logo,contentDescription=profile.name,
+                    modifier=Modifier.size(64.dp).background(Panel,CircleShape),contentScale=ContentScale.Crop)
+                else Box(Modifier.size(64.dp).background(Accent,CircleShape),Alignment.Center) {
+                    Text(profile.name.take(1).uppercase(),fontSize=25.sp,fontWeight=FontWeight.Black,color=Color.White)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Text(profile.name,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)
+                    if(profile.handle.isNotBlank()) Text("@${profile.handle}",color=Muted,fontSize=12.sp)
+                }
+            }
+            if(profile.description.isNotBlank()) Text(profile.description,color=Muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
+            LazyRow(contentPadding=PaddingValues(horizontal=10.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                items(tabs) { tab ->
+                    FilterChip(selected=mode==tab.first,onClick={onMode(tab.first)},label={Text(tab.second,fontSize=11.sp)})
+                }
+            }
+            if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=11.sp,modifier=Modifier.padding(horizontal=16.dp))
+            if(posts.isEmpty()) {
+                EmptyCard("Nothing published in this section yet","The channel content is loaded from the GEN Z VID website's gen_channel_page service. Try another channel tab or refresh after publishing.")
+            } else {
+                LazyColumn(contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    items(posts,key={it.id}) { post ->
+                        Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().clickable { onOpenPost(post) }) {
+                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                if(post.thumbnailUrl.isNotBlank()) AsyncImage(model=post.thumbnailUrl,contentDescription=post.title,
+                                    modifier=Modifier.fillMaxWidth().height(185.dp),contentScale=ContentScale.Crop)
+                                Text(post.title.ifBlank { "Untitled content" },color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
+                                Text("${post.kind} · ${post.durationSeconds.takeIf { it>0 }?.let { formatDuration(it) } ?: "GEN Z VID"}",
+                                    color=Muted,fontSize=11.sp)
+                                if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted,fontSize=12.sp,maxLines=3)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FeatureScreen(title:String,description:String,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(title,fontSize=26.sp,fontWeight=FontWeight.Black); Text(description,color=Muted)
