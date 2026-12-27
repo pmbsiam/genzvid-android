@@ -616,7 +616,7 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
     }
     DisposableEffect(player) {
         activity?.playerForPip=player
-        onDispose { if(activity?.playerForPip===player) activity.playerForPip=null; player?.release() }
+        onDispose { activity?.let { if(it.playerForPip===player) it.playerForPip=null }; player?.release() }
     }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel),verticalAlignment=Alignment.CenterVertically) {
