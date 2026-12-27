@@ -176,7 +176,7 @@ private class SupabaseStore(private val activity: ComponentActivity) {
         // Primary path used by the website's paginated public feed.
         val primary=runCatching {
             val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
-                JSONObject().put("after_id","").put("page_size",100).put("kind_hint","all"))
+                JSONObject().put("after_id","").put("page_size",36).put("kind_hint","all"))
             val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
             for(index in 0 until items.length()) {
                 val row=items.optJSONObject(index) ?: continue
