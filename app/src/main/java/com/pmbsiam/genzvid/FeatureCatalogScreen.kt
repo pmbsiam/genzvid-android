@@ -26,7 +26,8 @@ private data class CatalogFeature(
     val category: String,
     val status: String,
     val description: String,
-    val notes: String
+    val notes: String,
+    val source: String
 )
 
 @Composable
@@ -48,7 +49,8 @@ fun FeatureCatalogScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     category = row.optString("category"),
                     status = row.optString("status"),
                     description = row.optString("description"),
-                    notes = row.optString("notes")
+                    notes = row.optString("notes"),
+                    source = row.optString("source","Website addition")
                 )
             }
         }.getOrElse { emptyList() }
@@ -74,7 +76,7 @@ fun FeatureCatalogScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("All features", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text("Website catalogue · ${entries.size} documented entries", fontSize = 11.sp, color = Color(0xFF9AA4B5))
+                Text("GEN.txt master + latest website additions · ${entries.size} entries", fontSize = 11.sp, color = Color(0xFF9AA4B5))
             }
         }
         OutlinedTextField(
@@ -141,7 +143,7 @@ fun FeatureCatalogScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 Text(feature.status, color = stateColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Text(feature.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(feature.category, color = Color(0xFFFF9BAF), fontSize = 10.sp)
+                            Text(feature.category + " · " + feature.source, color = Color(0xFFFF9BAF), fontSize = 10.sp)
                             if (feature.description.isNotBlank()) Text(feature.description, color = Color(0xFFD5DAE4), fontSize = 12.sp)
                             if (feature.notes.isNotBlank()) Text(feature.notes, color = Color(0xFF9AA4B5), fontSize = 11.sp)
                         }
