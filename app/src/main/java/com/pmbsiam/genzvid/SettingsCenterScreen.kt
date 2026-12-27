@@ -168,7 +168,11 @@ fun SettingsCenterScreen(
                     "Send feedback" -> item { Text("Feedback submission needs the support API. You can review the in-app About and How to use pages for app information.",color=Color.White) }
                     "Account & security" -> item { Text("Your GEN Z VID account uses the shared Supabase session. Password recovery, session management and account deletion require the account service.",color=Color.White) }
                     "Your channel" -> item { Text("Open the Channel tab to view your channel. Creator management tools will be connected in a later native implementation phase.",color=Color.White) }
-                    "Connected services" -> item { Text("Third-party service integrations are not configured in this build.",color=Color.White) }
+                    "Connected services" -> {
+                        item { Text("Configure the VPS, Telegram storage gateway, push delivery, media processing, AI and payment service endpoints. Credentials are stored encrypted on this device; services remain inactive until their backend integration is implemented.",color=Color.White) }
+                        item { Button(onClick={onOpenDetail("API connections")},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Link,null); Spacer(Modifier.width(8.dp)); Text("Open API & service connections") } }
+                    }
+                    "API connections" -> item { ApiConnectionsScreen(Modifier.fillMaxWidth().heightIn(min=500.dp)) }
                 }
             }
         }
