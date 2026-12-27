@@ -79,6 +79,12 @@ fun FeatureCatalogScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text("GEN.txt master + latest website additions · ${entries.size} entries", fontSize = 11.sp, color = Color(0xFF9AA4B5))
             }
         }
+        Surface(color=Color(0xFF2A2020),shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
+            Text(
+                "Important: status labels below are copied from GEN.txt and the website catalogue. They describe the source inventory, not verified Android implementation status.",
+                Modifier.padding(10.dp),color=Color(0xFFFFD0D0),fontSize=10.sp
+            )
+        }
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -140,7 +146,7 @@ fun FeatureCatalogScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                     "In Progress" -> Color(0xFFFFC46B)
                                     else -> Color(0xFF9AA4B5)
                                 }
-                                Text(feature.status, color = stateColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Source: "+feature.status, color = stateColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Text(feature.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(feature.category + " · " + feature.source, color = Color(0xFFFF9BAF), fontSize = 10.sp)
