@@ -490,7 +490,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
             }},actions={
                 TextButton(onClick={page="Hub"}) { Text("Apps",color=Muted) }
                 if(loggedIn) TextButton(onClick={page="Channel"}) { Text("Channel",color=Muted) }
-                TextButton(onClick={page="Features"}) { Text("All 927",color=Accent) }
+                TextButton(onClick={page="Features"}) { Text("All 929",color=Accent) }
                 if(loggedIn) TextButton(onClick={ scope.launch { try{store.signOut();loggedIn=false;status="Signed out"}catch(e:Exception){status=e.message.orEmpty()} } }) { Text("Sign out",color=Muted) }
             },colors=TopAppBarDefaults.topAppBarColors(containerColor=Ink,titleContentColor=Color.White)) },
             bottomBar={ NavigationBar(containerColor=Color(0xFF10141D)) {
@@ -520,6 +520,13 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     }
                 },Modifier.padding(padding))
                 page=="API connections" -> ApiConnectionsScreen(Modifier.padding(padding))
+                page=="Search" -> SearchScreen(posts,{ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
+                page=="Downloads" -> DownloadsScreen(Modifier.padding(padding))
+                page=="Notifications" -> NotificationsScreen(
+                    notices,status,{ page="Hub" },
+                    { scope.launch { try { notices=store.subscriptionUpdates(); status="Notifications refreshed" } catch(e:Exception) { status=e.message ?: "Notifications could not refresh" } } },
+                    Modifier.padding(padding)
+                )
                 page=="Channel" -> ChannelScreen(channelProfile,channelMode,{ channelMode=it },channelPosts,status,
                     { post -> selectedPost=post; page="Player" },{ page="Home" },Modifier.padding(padding))
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
