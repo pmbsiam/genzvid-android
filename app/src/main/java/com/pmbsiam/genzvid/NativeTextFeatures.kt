@@ -2,6 +2,7 @@ package com.pmbsiam.genzvid
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,7 +82,9 @@ internal fun EmailShareButton(title:String,description:String,shareUrl:String) {
                 .appendQueryParameter("subject",title.ifBlank { "GEN Z VID" })
                 .appendQueryParameter("body",body)
                 .build()
-            runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO,uri)) }
+            val send=Intent(Intent.ACTION_SENDTO,uri)
+            if(send.resolveActivity(context.packageManager)!=null) context.startActivity(Intent.createChooser(send,"Share by email"))
+            else Toast.makeText(context,"No email app is configured on this device.",Toast.LENGTH_LONG).show()
         },
         modifier=Modifier.fillMaxWidth()
     ) { Text("Share by email") }
