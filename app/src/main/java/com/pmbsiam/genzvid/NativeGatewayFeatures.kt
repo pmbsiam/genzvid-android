@@ -133,4 +133,61 @@ object NativeGatewayFeatures {
         require(mediaId.isNotBlank() && mediaId.length <= 180) { "Invalid media ID." }
         return call(context, "cdn_media", "GET", "/v1/media/stream/${Uri.encode(mediaId)}")
     }
+ 
+    suspend fun createDownload(context: Context, objectId: String, purpose: String = "playback"): JSONObject {
+        require(objectId.isNotBlank() && objectId.length <= 180) { "Invalid media object ID." }
+        require(purpose in setOf("playback", "download", "thumbnail")) { "Unsupported download purpose." }
+        return call(context, "vps_media", "POST", "/v1/media/downloads",
+            JSONObject().put("object_id", objectId).put("purpose", purpose))
+    }
+
+    suspend fun processMedia(context: Context, mediaId: String, profile: String): JSONObject {
+        require(mediaId.isNotBlank() && mediaId.length <= 180) { "Invalid media ID." }
+        require(profile in setOf("thumbnail", "adaptive_video", "audio", "image", "shorts")) {
+            "Unsupported media processing profile."
+        }
+        return call(context, "cdn_media", "POST", "/v1/media/process",
+            JSONObject().put("media_id", mediaId).put("profile", profile))
+    }
+
+    suspend fun requestAiCaption(context: Context, mediaId: String, language: String): JSONObject {
+        require(mediaId.isNotBlank() && mediaId.length <= 180) { "Invalid media ID." }
+        require(language.isNotBlank() && language.length <= 40) { "Invalid language code." }
+        return call(context, "ai_services", "POST", "/v1/ai/captions",
+            JSONObject().put("media_id", mediaId).put("language", language))
+    }
+
+    suspend fun requestModeration(context: Context, contentId: String, contentType: String): JSONObject {
+        require(contentId.isNotBlank() && contentId.length <= 180) { "Invalid content ID." }
+        require(contentType in setOf("post", "comment", "message", "live")) { "Unsupported content type." }
+        return call(context, "ai_services", "POST", "/v1/ai/moderation",
+            JSONObject().put("content_id", contentId).put("content_type", contentType))
+    }
+
+    suspend fun requestCreatorAssist(context: Context, task: String, input: String): JSONObject {
+        require(task in setOf("title", "description", "hashtags", "outline")) { "Unsupported creator task." }
+        require(input.isNotBlank() && input.length <= 12000) { "Creator input must be 1–12,000 characters." }
+        return call(context, "ai_services", "POST", "/v1/ai/assist",
+            JSONObject().put("task", task).put("input", input))
+    }
+
+    suspend fun createPaymentCheckout(context: Context, productId: String, returnUrl: String): JSONObject {
+        require(productId.isNotBlank() && productId.length <= 180) { "Invalid product ID." }
+        val uri = Uri.parse(returnUrl)
+        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "Checkout return URL must use HTTPS." }
+        return call(context, "payments", "POST", "/v1/payments/checkout",
+            JSONObject().put("product_id", productId).put("return_url", returnUrl))
+    }
+
+    suspend fun paymentStatus(context: Context, paymentId: String): JSONObject {
+        require(paymentId.isNotBlank() && paymentId.length <= 180) { "Invalid payment ID." }
+        return call(context, "payments", "GET", "/v1/payments/status/${Uri.encode(paymentId)}")
+    }
+
+    suspend fun notifications(context: Context): JSONObject =
+        call(context, "push_gateway", "GET", "/v1/notifications")
+
+    suspend fun integrations(context: Context): JSONObject =
+        call(context, "external", "GET", "/v1/integrations")
+
 }
