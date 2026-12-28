@@ -24,13 +24,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
@@ -467,6 +470,9 @@ class MainActivity : ComponentActivity() {
 private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
+    val systemDensity=LocalDensity.current
+    val savedTextScale=context.getSharedPreferences("genzvid_settings",android.content.Context.MODE_PRIVATE).getString("text_size","Default")
+    val accessibleFontScale=when(savedTextScale) { "Large" -> 1.15f; "Extra large" -> 1.30f; else -> systemDensity.fontScale }
     var page by remember { mutableStateOf("Home") }
     var section by remember { mutableStateOf("For you") }
     var channelMode by remember { mutableStateOf("home") }
@@ -525,6 +531,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         selectedChat?.let { try { messages=store.messages(it.id) } catch(e:Exception){ status=e.message ?: "Messages could not load" } }
     }
 
+    CompositionLocalProvider(LocalDensity provides Density(systemDensity.density,accessibleFontScale)) {
     MaterialTheme(colorScheme=darkColorScheme(background=Ink,surface=Panel,primary=Accent,onSurface=Color.White,onBackground=Color.White)) {
         Scaffold(containerColor=Ink,
             topBar={ TopAppBar(title={Row(verticalAlignment=Alignment.CenterVertically){
@@ -613,6 +620,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
         }
+    }
     }
 }
 
