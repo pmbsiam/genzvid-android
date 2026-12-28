@@ -49,6 +49,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Downloaded Videos","Your library","Videos stored on this device","Downloads"),
         HubTool("Saved videos & posts","Your library","Bookmark videos and posts for later on this device","Saved"),
         HubTool("Settings","Settings & help","Account, themes, device and accessibility","Settings"),
+        HubTool("Account status & deletion","Settings & help","Deactivate, reactivate or request account deletion","Account lifecycle"),
         HubTool("Content preferences","Settings & help","Muted channels, keywords and favorite creators","Preferences"),
         HubTool("Calling settings","Settings & help","Calling service and permissions","Calling settings"),
         HubTool("API connections","Settings & help","Prepare VPS, storage, push and provider credentials","API connections"),
