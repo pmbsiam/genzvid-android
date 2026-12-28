@@ -95,9 +95,45 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         refresh=o.optString("refresh_token",refresh)
         expires=System.currentTimeMillis()/1000 + o.optLong("expires_in",3600)
         val user=o.optJSONObject("user") ?: JSONObject()
+        val accountId=user.optString("id",userId).orEmpty()
+        val accountEmail=user.optString("email",email).orEmpty()
+        val accounts=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val updated=JSONArray()
+        for(i in 0 until accounts.length()) {
+            val item=accounts.optJSONObject(i) ?: continue
+            if(item.optString("user_id")!=accountId) updated.put(item)
+        }
+        if(accountId.isNotBlank() && !access.isNullOrBlank()) {
+            updated.put(JSONObject().put("user_id",accountId).put("email",accountEmail)
+                .put("access",access).put("refresh",refresh).put("expires",expires))
+        }
         prefs.edit().putString("access",access).putString("refresh",refresh)
-            .putLong("expires",expires).putString("user_id",user.optString("id",userId))
-            .putString("email",user.optString("email",email)).apply()
+            .putLong("expires",expires).putString("user_id",accountId)
+            .putString("email",accountEmail).putString("saved_accounts",updated.toString()).apply()
+    }
+
+    data class SavedAccount(val userId:String,val email:String)
+
+    fun savedAccounts():List<SavedAccount> {
+        val array=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        return (0 until array.length()).mapNotNull { i ->
+            val row=array.optJSONObject(i) ?: return@mapNotNull null
+            val id=row.optString("user_id")
+            if(id.isBlank()) null else SavedAccount(id,row.optString("email"))
+        }
+    }
+
+    suspend fun switchSavedAccount(accountId:String):String {
+        val array=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val row=(0 until array.length()).mapNotNull { array.optJSONObject(it) }.firstOrNull { it.optString("user_id")==accountId }
+            ?: throw IllegalArgumentException("Saved account not found on this device.")
+        access=row.optString("access").takeIf { it.isNotBlank() }
+        refresh=row.optString("refresh").takeIf { it.isNotBlank() }
+        expires=row.optLong("expires",0L)
+        prefs.edit().putString("access",access).putString("refresh",refresh).putLong("expires",expires)
+            .putString("user_id",accountId).putString("email",row.optString("email")).apply()
+        ensureToken()
+        return row.optString("email")
     }
     private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true,prefer:String?=null):String = withContext(Dispatchers.IO) {
         val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
@@ -505,7 +541,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
-    private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
+    private fun clear() { access=null;refresh=null;expires=0;prefs.edit().remove("access").remove("refresh").remove("expires").remove("user_id").remove("email").remove("pkce_verifier").apply() }
 }
 
 class MainActivity : ComponentActivity() {
