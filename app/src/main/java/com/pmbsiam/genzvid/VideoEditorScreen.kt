@@ -52,7 +52,7 @@ private suspend fun trimVideoCopy(context: Context, uri: Uri, startMs: Long, end
     var muxer:MediaMuxer?=null
     var muxerStarted=false
     try {
-        extractor.setDataSource(context,uri)
+        context.contentResolver.openFileDescriptor(uri,"r")?.use { descriptor -> extractor.setDataSource(descriptor.fileDescriptor) } ?: throw IllegalStateException("Could not open source video.")
         val trackMap=mutableMapOf<Int,Int>()
         var maxInput=1024*1024
         for(i in 0 until extractor.trackCount) {
