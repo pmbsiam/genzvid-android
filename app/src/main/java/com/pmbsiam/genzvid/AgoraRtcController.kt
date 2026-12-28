@@ -16,12 +16,14 @@ import io.agora.rtc2.video.VideoCanvas
 internal class AgoraRtcController(
     context:Context,
     private val onStatus:(String)->Unit,
-    private val onRemoteUsers:(Set<Int>)->Unit
+    private val onRemoteUsers:(Set<Int>)->Unit,
+    private val onConnectionState:(Int)->Unit
 ) {
     private val appContext=context.applicationContext
     private val mainHandler=Handler(Looper.getMainLooper())
     private fun postStatus(value:String) { mainHandler.post { onStatus(value) } }
     private fun postUsers(values:Set<Int>) { mainHandler.post { onRemoteUsers(values) } }
+    private fun postConnection(value:Int) { mainHandler.post { onConnectionState(value) } }
     private var engine:RtcEngine?=null
     private var roomMode:String="live_video"
     private var isPublisher=true
@@ -55,6 +57,7 @@ internal class AgoraRtcController(
                 postUsers(remoteUsers)
             }
             override fun onConnectionStateChanged(state:Int,reason:Int) {
+                postConnection(state)
                 val text=when(state) {
                     Constants.CONNECTION_STATE_CONNECTED -> "Media connection connected"
                     Constants.CONNECTION_STATE_RECONNECTING -> "Connection interrupted · reconnecting…"
@@ -191,6 +194,7 @@ internal class AgoraRtcController(
         postUsers(emptySet())
         currentChannel=""
         currentUid=0
+        postConnection(Constants.CONNECTION_STATE_DISCONNECTED)
         runCatching { RtcEngine.destroy() }
     }
 
