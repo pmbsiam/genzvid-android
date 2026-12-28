@@ -386,6 +386,32 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 .put("created_at",JSONObject().put("__op","serverTimestamp")))
         request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
     }
+
+    suspend fun updateTyping(threadId:String,isTyping:Boolean) {
+        ensureToken()
+        val mine=activeChannel()
+        if(mine.isBlank() || threadId.isBlank()) return
+        val operation=JSONObject().put("path","chats/$threadId/typing/$mine").put("op","set")
+            .put("data",JSONObject().put("channel_id",mine).put("is_typing",isTyping)
+                .put("expires_at",System.currentTimeMillis()+8000L)
+                .put("updated_at",JSONObject().put("__op","serverTimestamp")))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
+
+    suspend fun otherParticipantTyping(threadId:String):Boolean {
+        ensureToken()
+        val mine=activeChannel()
+        if(mine.isBlank() || threadId.isBlank()) return false
+        val rows=genQuery("chats/$threadId/typing",JSONArray()
+            .put(JSONObject().put("kind","limit").put("value",30)))
+        val now=System.currentTimeMillis()
+        for(i in 0 until rows.length()) {
+            val data=rows.optJSONObject(i)?.optJSONObject("data") ?: continue
+            if(data.optString("channel_id")!=mine && data.optBoolean("is_typing") && data.optLong("expires_at")>now) return true
+        }
+        return false
+    }
     suspend fun subscriptionUpdates():List<NoticeItem> {
         ensureToken()
         val mine=activeChannel()
@@ -824,11 +850,11 @@ private fun InboxScreen(chats:List<ThreadItem>,status:String,onOpen:(ThreadItem)
 }
 
 @Composable
-private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,status:String,onSend:()->Unit,onBack:()->Unit,modifier:Modifier=Modifier) {
+private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,status:String,onSend:()->Unit,onBack:()->Unit,typing:Boolean,onTyping:(String)->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack){Icon(Icons.Filled.ArrowBack,null)}
-            Column { Text(chat.title,fontWeight=FontWeight.Bold); Text("GEN Z VID chat",color=Muted,fontSize=11.sp) }
+            Column { Text(chat.title,fontWeight=FontWeight.Bold); Text(if(typing) "typing…" else "GEN Z VID chat",color=if(typing) Accent else Muted,fontSize=11.sp) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items(messages) { m ->
@@ -839,9 +865,9 @@ private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,o
                 }
             }
         }
-        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
+        if(typing) Text("${chat.title} is typing…",color=Accent,fontSize=11.sp,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))\n        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
         Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            OutlinedTextField(draft,onDraft,modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
+            OutlinedTextField(draft,{ value -> onDraft(value); onTyping(value) },modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
             IconButton(onClick=onSend){Icon(Icons.Filled.Send,null,tint=Accent)}
         }
     }
