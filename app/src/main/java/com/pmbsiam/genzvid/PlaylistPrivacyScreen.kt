@@ -32,7 +32,7 @@ internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifie
             busy=true
             try {
                 playlists=store.myPlaylists()
-                message=if(playlists.isEmpty()) "No playlists yet. Create your first playlist below." else "Manage privacy for \${playlists.size} playlist(s)."
+                message=if(playlists.isEmpty()) "No playlists yet. Create your first playlist below." else "Manage privacy for ${playlists.size} playlist(s)."
             } catch(e:Exception) { message=e.message ?: "Playlists could not load." }
             finally { busy=false }
         }
@@ -66,7 +66,7 @@ internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifie
                                     store.createPlaylist(name,description,newVisibility)
                                     name="";description=""
                                     playlists=store.myPlaylists()
-                                    message="Playlist created with \${newVisibility} privacy."
+                                    message="Playlist created with ${newVisibility} privacy."
                                 } catch(e:Exception) { message=e.message ?: "Playlist could not be created." }
                                 finally { busy=false }
                             }
@@ -79,7 +79,7 @@ internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifie
                     Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         Text(playlist.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
                         if(playlist.description.isNotBlank()) Text(playlist.description,color=Color(0xFF9AA4B5),fontSize=11.sp)
-                        Text("\${playlist.itemCount} item(s) · Current privacy: \${playlist.visibility}",color=Color(0xFFFF9BAF),fontSize=10.sp)
+                        Text("${playlist.itemCount} item(s) · Current privacy: ${playlist.visibility}",color=Color(0xFFFF9BAF),fontSize=10.sp)
                         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             playlistPrivacyOptions.forEach { option ->
                                 FilterChip(selected=playlist.visibility==option,onClick={
@@ -88,7 +88,7 @@ internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifie
                                         try {
                                             store.updatePlaylistPrivacy(playlist.id,option)
                                             playlists=store.myPlaylists()
-                                            message="Privacy changed to \${option}."
+                                            message="Privacy changed to ${option}."
                                         } catch(e:Exception) { message=e.message ?: "Privacy update failed." }
                                         finally { busy=false }
                                     }
