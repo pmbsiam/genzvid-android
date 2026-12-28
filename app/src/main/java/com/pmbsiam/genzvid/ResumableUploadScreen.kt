@@ -147,7 +147,13 @@ internal fun ResumableUploadScreen(store:SupabaseStore,modifier:Modifier=Modifie
                     if(uploadId.isBlank()) throw IllegalStateException("Upload service did not return an upload ID.")
                     store.saveResumableUploadState(uploadId,fingerprint,fileName,mime,fileBytes)
                 }
-                session=store.resumableUploadStatus(uploadId)
+                session=if(uploadId.isNotBlank()) runCatching { store.resumableUploadStatus(uploadId) }.getOrElse {
+                    val fresh=store.beginResumableUpload(fileName,mime,fileBytes,fingerprint)
+                    uploadId=fresh.optString("id")
+                    if(uploadId.isBlank()) throw IllegalStateException("Could not restart the expired upload session.")
+                    store.saveResumableUploadState(uploadId,fingerprint,fileName,mime,fileBytes)
+                    fresh
+                } else store.beginResumableUpload(fileName,mime,fileBytes,fingerprint)
                 val chunkSize=session.optLong("chunkSize",TELEGRAM_UPLOAD_CHUNK_BYTES).coerceIn(1,TELEGRAM_UPLOAD_CHUNK_BYTES)
                 val chunks=session.optInt("totalChunks",0)
                 if(chunks !in 1..108) throw IllegalStateException("Invalid server chunk count.")
