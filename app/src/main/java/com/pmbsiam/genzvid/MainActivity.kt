@@ -547,6 +547,19 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
+    suspend fun accountLifecycleStatus():JSONObject {
+        ensureToken()
+        val uid=userId ?: throw IllegalStateException("Sign in to manage account status.")
+        val raw=request("GET","/rest/v1/genzvid_account_lifecycle?select=status,requested_at,scheduled_deletion_at,updated_at&user_id=eq.${Uri.encode(uid)}&limit=1")
+        return JSONArray(raw).optJSONObject(0) ?: JSONObject().put("status","active")
+    }
+    suspend fun accountLifecycleAction(action:String,confirmation:String=""):JSONObject {
+        ensureToken()
+        require(action in setOf("deactivate","reactivate","request_deletion","cancel_deletion")) { "Unsupported account action." }
+        val payload=JSONObject().put("action",action)
+        if(confirmation.isNotBlank()) payload.put("confirmation",confirmation)
+        return JSONObject(request("POST","/functions/v1/genzvid-account-lifecycle",payload,true))
+    }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
     private fun clear() { access=null;refresh=null;expires=0;prefs.edit().remove("access").remove("refresh").remove("expires").remove("user_id").remove("email").remove("pkce_verifier").apply() }
 }
