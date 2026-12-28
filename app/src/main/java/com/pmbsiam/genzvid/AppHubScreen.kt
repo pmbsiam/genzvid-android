@@ -24,6 +24,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Shorts","Watch & discover","Swipe through short videos","Shorts"),
         HubTool("Search","Watch & discover","Videos, people, chapters and collections","Search"),
         HubTool("Watch live","Watch & discover","Watch video live or listen to a podcast live","Live"),
+        HubTool("Calls & Live Studio","Create & manage","Create VPS call and live broadcast sessions","Live"),
         HubTool("Status","Watch & discover","Open active video statuses","Status"),
         HubTool("Community","Watch & discover","Posts from creators","Community"),
         HubTool("Create / Upload","Create & manage","Upload from your gallery or create a post","Upload"),
