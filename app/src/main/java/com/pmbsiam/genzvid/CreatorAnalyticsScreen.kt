@@ -64,11 +64,15 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
                                 Text("Watch time",color=Color(0xFF9AA4B5),fontSize=10.sp)
                             }
                         }
+                        if(metric.audienceCountries.isNotEmpty()) {
+                            Text("Audience locations",color=Color(0xFFFF9BAF),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                            Text(metric.audienceCountries.joinToString("  ·  ") { it.first+" "+it.second },color=Color.White,fontSize=11.sp)
+                        }
                     }
                 }
             }
             item {
-                Text("Counting note: unique viewer records are deduplicated by each video's view-document ID. This is per-video deduplication, not a cross-video person-level audience estimate.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
+                Text("Audience country is a coarse IP-derived estimate, never GPS or precise location. Unique viewer records are deduplicated per video and are not cross-video person-level estimates.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
             }
         }
     }
