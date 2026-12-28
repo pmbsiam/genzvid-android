@@ -634,9 +634,11 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return JSONObject(request("POST","/functions/v1/gen-agora/rooms/$action",args,true))
     }
 
-    suspend fun rtcWatchRoom(id:String):JSONObject {
+    suspend fun rtcWatchRoom(id:String,viewerId:Int?=null):JSONObject {
         require(id.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid room ID." }
-        return JSONObject(request("POST","/functions/v1/gen-agora/watch",JSONObject().put("id",id),false))
+        val body=JSONObject().put("id",id)
+        if(viewerId!=null) body.put("viewerId",viewerId)
+        return JSONObject(request("POST","/functions/v1/gen-agora/watch",body,false))
     }
 
     suspend fun rtcRoomList():JSONArray {
