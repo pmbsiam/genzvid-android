@@ -138,7 +138,7 @@ internal class AgoraRtcController(
         return try {
             val params=ScreenCaptureParameters().apply {
                 captureVideo=true
-                captureAudio=Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q
+                captureAudio=false
                 videoCaptureParameters.width=720
                 videoCaptureParameters.height=1280
                 videoCaptureParameters.framerate=15
@@ -153,7 +153,7 @@ internal class AgoraRtcController(
                     publishMicrophoneTrack=true
                     publishCameraTrack=false
                     publishScreenCaptureVideo=true
-                    publishScreenCaptureAudio=Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q
+                    publishScreenCaptureAudio=false
                     autoSubscribeAudio=true
                     autoSubscribeVideo=true
                 })
