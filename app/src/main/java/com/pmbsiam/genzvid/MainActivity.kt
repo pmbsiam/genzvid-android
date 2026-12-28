@@ -700,6 +700,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Downloads" -> DownloadsScreen(Modifier.padding(padding))
                 page=="Saved" -> SavedPostsScreen({ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
                 page=="Video editor" -> VideoEditorScreen(Modifier.padding(padding))
+                page=="Creator toolkit" -> CreatorToolkitScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
                     notices,status,{ page="Hub" },
