@@ -206,7 +206,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                         else -> "Room updated."
                     }
                     if(action=="end") {
-                        controller.leave(); context.stopService(Intent(context,AgoraMediaProjectionService::class.java)); activeRoom=null; credentials=null; roomId=""; isOwner=false; isAudience=false; isPublicWatcher=false
+                        controller.leave(); context.stopService(Intent(context,AgoraMediaProjectionService::class.java)); activeRoom=null; credentials=null; roomId=""; isOwner=false; isAudience=false; isPublicWatcher=false; screenSharing=false
                     }
                 }
             } catch(e:Exception) { status=e.message ?: "Room action failed." }
@@ -224,7 +224,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
             finally {
                 controller.leave()
                 context.stopService(Intent(context,AgoraMediaProjectionService::class.java))
-                activeRoom=null;credentials=null;roomId="";isOwner=false;isAudience=false;isPublicWatcher=false
+                activeRoom=null;credentials=null;roomId="";isOwner=false;isAudience=false;isPublicWatcher=false;screenSharing=false
                 remoteUids.clear();busy=false
             }
         }
