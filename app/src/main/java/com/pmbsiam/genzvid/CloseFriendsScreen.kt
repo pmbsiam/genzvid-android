@@ -65,7 +65,7 @@ internal fun CloseFriendsScreen(store:SupabaseStore,modifier:Modifier=Modifier) 
                                     try {
                                         store.setCloseFriend(entry.channel.id,enabled)
                                         entries=entries.map { if(it.channel.id==entry.channel.id) it.copy(selected=enabled) else it }
-                                        message=if(enabled) "Added \${entry.channel.name} to Close Friends." else "Removed \${entry.channel.name} from Close Friends."
+                                        message=if(enabled) "Added ${entry.channel.name} to Close Friends." else "Removed ${entry.channel.name} from Close Friends."
                                     } catch(e:Exception) { message=e.message ?: "Close Friends update failed." }
                                     finally { busy=false }
                                 }
