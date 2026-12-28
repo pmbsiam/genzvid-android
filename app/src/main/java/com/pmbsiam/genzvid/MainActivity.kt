@@ -884,7 +884,7 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
             }
             EmailShareButton(post.title,post.body,post.mediaUrl)
             OutlinedButton(onClick={
-                val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\\n\\n")
+                val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\n\n")
                 val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
                 context.startActivity(Intent.createChooser(send,"Share with"))
             },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
