@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 @Composable
-fun AccountSwitcherScreen(
+internal fun AccountSwitcherScreen(
     store:SupabaseStore,
     onSwitched:(ChannelProfile)->Unit,
     modifier:Modifier=Modifier
