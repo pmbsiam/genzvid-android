@@ -1233,11 +1233,11 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
                         Button(onClick={onRegister(username,email,password)},enabled=!busy && email.isNotBlank() && password.length>=8 && username.length>=3,modifier=Modifier.fillMaxWidth()) { Text(if(busy) "Creating account…" else "Create account") }
                         OutlinedTextField(emailOtp,{emailOtp=it.filter(Char::isDigit).take(8)},label={Text("Email verification code")},singleLine=true,modifier=Modifier.fillMaxWidth())
                         Button(onClick={onVerifyOtp(email,emailOtp)},enabled=!busy && email.isNotBlank() && emailOtp.length>=6,modifier=Modifier.fillMaxWidth()) { Text("Verify email code") }
-                        TextButton(onClick={onResendOtp(email),enabled=!busy && email.contains("@")}) { Text("Resend verification code",color=Accent) }
+                        TextButton(onClick={onResendOtp(email)},enabled=!busy && email.contains("@")) { Text("Resend verification code",color=Accent) }
                         TextButton(onClick={registerMode=false}) { Text("Back to sign in",color=Muted) }
                     } else {
                         Button(onClick=onLogin,enabled=!busy && email.isNotBlank() && password.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text(if(busy)"Signing in…" else "Sign in") }
-                        TextButton(onClick={onRecover(email),enabled=!busy && email.contains("@")}) { Text("Forgot password? Send recovery email",color=Accent) }
+                        TextButton(onClick={onRecover(email)},enabled=!busy && email.contains("@")) { Text("Forgot password? Send recovery email",color=Accent) }
                         OutlinedButton(onClick={registerMode=true},modifier=Modifier.fillMaxWidth()) { Text("Create a new account") }
                     }
                     OutlinedButton(onClick=onGoogle,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.AccountCircle,null); Spacer(Modifier.width(8.dp)); Text("Continue with Google") }
