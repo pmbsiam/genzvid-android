@@ -131,6 +131,7 @@ internal class RealtimeSyncClient(
             val wait=(1000L shl reconnectAttempt.coerceAtMost(5)).coerceAtMost(30_000L)
             reconnectAttempt=(reconnectAttempt+1).coerceAtMost(6)
             delay(wait)
+            reconnectJob=null
             if(active) connect()
         }
     }
