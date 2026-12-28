@@ -659,7 +659,7 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
                         }
                     }
                     if(p.title.isNotBlank()) Text(p.title,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                    if(p.body.isNotBlank() && p.body!=p.title) Text(p.body,color=Muted,fontSize=13.sp)
+                    if(p.body.isNotBlank() && p.body!=p.title) PostRichText(p.body,color=Muted,fontSize=13.sp)
                 }
             }
         }
@@ -717,7 +717,7 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                 Spacer(Modifier.width(10.dp))
                 Column { Text(post.author,fontWeight=FontWeight.Bold,color=Color.White); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
             }
-            if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted)
+            if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted)
         }
     }
 }
@@ -890,7 +890,7 @@ private fun ChannelScreen(
                                 Text(post.title.ifBlank { "Untitled content" },color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                                 Text("${post.kind} · ${post.durationSeconds.takeIf { it>0 }?.let { formatDuration(it) } ?: "GEN Z VID"}",
                                     color=Muted,fontSize=11.sp)
-                                if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted,fontSize=12.sp,maxLines=3)
+                                if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted,fontSize=12.sp,maxLines=3)
                             }
                         }
                     }
