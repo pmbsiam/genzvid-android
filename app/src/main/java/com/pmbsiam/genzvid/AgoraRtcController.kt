@@ -90,6 +90,7 @@ internal class AgoraRtcController(
             audienceLatencyLevel=Constants.AUDIENCE_LATENCY_LEVEL_ULTRA_LOW_LATENCY
             autoSubscribeAudio=true
             autoSubscribeVideo=true
+            enableAudioRecordingOrPlayout=true
             publishMicrophoneTrack=publisher && (mode.endsWith("_audio") || mode.endsWith("_video"))
             publishCameraTrack=publisher && videoMode
             publishScreenCaptureVideo=false
@@ -175,6 +176,7 @@ internal class AgoraRtcController(
                 publishScreenCaptureAudio=false
                 autoSubscribeAudio=true
                 autoSubscribeVideo=true
+                enableAudioRecordingOrPlayout=true
             })
             "Screen sharing stopped."
         }.getOrElse { it.message ?: "Could not stop screen sharing." }
