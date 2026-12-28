@@ -685,7 +685,8 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         if(confirmation.isNotBlank()) payload.put("confirmation",confirmation)
         return JSONObject(request("POST","/functions/v1/genzvid-account-lifecycle",payload,true))
     }
-    suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
+    suspend fun revokeOtherSessions() { ensureToken(); request("POST","/auth/v1/logout?scope=others",null,true) }
+    suspend fun signOut() { request("POST","/auth/v1/logout?scope=local",null,true); clear() }
     private fun clear() { access=null;refresh=null;expires=0;prefs.edit().remove("access").remove("refresh").remove("expires").remove("user_id").remove("email").remove("pkce_verifier").apply() }
 }
 
