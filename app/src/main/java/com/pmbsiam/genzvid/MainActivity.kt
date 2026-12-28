@@ -656,6 +656,20 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return JSONArray(request("POST","/functions/v1/gen-agora/rooms/groups",args,true))
     }
 
+    suspend fun moderationReports():JSONArray {
+        ensureToken()
+        return JSONArray(request("GET","/rest/v1/content_reports?select=id,content_id,reason,details,status,moderator_note,created_at&order=created_at.desc&limit=100",null,true))
+    }
+
+    suspend fun moderateReport(id:String,status:String,note:String) {
+        ensureToken()
+        require(id.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid report ID." }
+        require(status in setOf("reviewing","resolved","dismissed")) { "Invalid moderation status." }
+        require(note.length<=2000) { "Moderator note is too long." }
+        request("PATCH","/rest/v1/content_reports?id=eq.${Uri.encode(id)}",
+            JSONObject().put("status",status).put("moderator_note",note),true,"return=minimal")
+    }
+
     suspend fun beginResumableUpload(name:String,mime:String,bytes:Long,fingerprint:String):JSONObject {
         ensureToken()
         val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
