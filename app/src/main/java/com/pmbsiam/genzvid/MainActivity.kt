@@ -1047,6 +1047,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Video editor" -> VideoEditorScreen(Modifier.padding(padding))
                 page=="Creator toolkit" -> CreatorToolkitScreen(Modifier.padding(padding))
                 page=="Resumable upload" -> ResumableUploadScreen(store,Modifier.padding(padding))
+                page=="Moderation" -> ModerationScreen(store,Modifier.padding(padding))
                 page=="Creator assistant" -> CreatorAssistantScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
