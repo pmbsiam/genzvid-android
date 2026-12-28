@@ -685,6 +685,7 @@ private fun formatDuration(seconds:Long):String {
 private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Modifier) {
     val context=LocalContext.current
     val activity=context as? MainActivity
+    var playbackSpeed by remember(post.id) { mutableStateOf(1f) }
     val mediaType=post.mediaType.lowercase().ifBlank { post.kind.lowercase() }
     val isImage=mediaType=="image" || mediaType=="photo" || post.kind.equals("image",true)
     val player=remember(post.mediaUrl,isImage) {
@@ -728,7 +729,23 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                 Column { Text(post.author,fontWeight=FontWeight.Bold,color=Color.White); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
             }
             if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted)
-            EmailShareButton(post.title,post.body,post.mediaUrl)
+            Text("Playback speed",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                listOf(0.5f,0.75f,1f,1.25f,1.5f,2f).forEach { speed ->
+                    FilterChip(selected=playbackSpeed==speed,onClick={
+                        playbackSpeed=speed
+                        player?.setPlaybackSpeed(speed)
+                    },label={ Text(if(speed==1f) "1×" else "${speed}×",fontSize=10.sp) })
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                EmailShareButton(post.title,post.body,post.mediaUrl,Modifier.weight(1f))
+                OutlinedButton(onClick={
+                    val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\\n\\n")
+                    val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
+                    context.startActivity(Intent.createChooser(send,"Share with"))
+                },modifier=Modifier.weight(1f)) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
+            }
             SavePostButton(post,Modifier.fillMaxWidth())
         }
     }
