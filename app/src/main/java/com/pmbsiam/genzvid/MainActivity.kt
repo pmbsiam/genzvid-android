@@ -148,6 +148,10 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         ensureToken()
         return row.optString("email")
     }
+    fun realtimeEndpoint():String = SB_URL.replaceFirst("https://","wss://")+"/realtime/v1/websocket?apikey="+Uri.encode(SB_KEY)+"&vsn=1.0.0"
+    fun realtimeApiKey():String = SB_KEY
+    suspend fun realtimeAccessToken():String { ensureToken(); return access ?: throw IllegalStateException("Realtime requires an active session.") }
+
     private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true,prefer:String?=null):String = withContext(Dispatchers.IO) {
         val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
             .header("Accept","application/json")
