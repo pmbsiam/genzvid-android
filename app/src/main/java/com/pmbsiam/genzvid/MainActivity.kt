@@ -65,10 +65,12 @@ private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).r
 private val jsonType = "application/json; charset=utf-8".toMediaType()
 
 data class PostItem(val id:String,val author:String,val title:String,val body:String,val kind:String,val avatar:String,val thumbnailUrl:String="",val mediaUrl:String="",val channelId:String="",val durationSeconds:Long=0L,val mediaType:String="",val category:String="",val visibility:String="public")
-private data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
-private data class ChatMessage(val sender:String,val text:String,val time:String)
-private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
+internal data class ThreadItem(val id:String,val title:String,val preview:String,val time:String,val unread:Int=0,val channelId:String="",val avatar:String="",val myChannelId:String="")
+internal data class ChatMessage(val sender:String,val text:String,val time:String)
+internal data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
 data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
+internal data class SupportTicket(val id:String,val category:String,val subject:String,val body:String,val status:String,val createdAt:String)
+internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
 
 internal class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
