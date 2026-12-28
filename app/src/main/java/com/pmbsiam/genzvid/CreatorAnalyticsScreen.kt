@@ -64,15 +64,17 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
                                 Text("Watch time",color=Color(0xFF9AA4B5),fontSize=10.sp)
                             }
                         }
-                        if(metric.audienceCountries.isNotEmpty()) {
-                            Text("Audience locations",color=Color(0xFFFF9BAF),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            Text(metric.audienceCountries.joinToString("  ·  ") { it.first+" "+it.second },color=Color.White,fontSize=11.sp)
+                        if(metric.audienceCountries.isNotEmpty() || metric.audienceRegions.isNotEmpty() || metric.audienceContinents.isNotEmpty()) {
+                            Text("Audience locations · coarse estimates",color=Color(0xFFFF9BAF),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                            if(metric.audienceCountries.isNotEmpty()) Text("Countries: "+metric.audienceCountries.joinToString(" · ") { it.first+" "+it.second },color=Color.White,fontSize=11.sp)
+                            if(metric.audienceRegions.isNotEmpty()) Text("Regions: "+metric.audienceRegions.joinToString(" · ") { it.first+" "+it.second },color=Color(0xFFB8C1D0),fontSize=10.sp)
+                            if(metric.audienceContinents.isNotEmpty()) Text("Continents: "+metric.audienceContinents.joinToString(" · ") { it.first+" "+it.second },color=Color(0xFFB8C1D0),fontSize=10.sp)
                         }
                     }
                 }
             }
             item {
-                Text("Audience country is a coarse IP-derived estimate, never GPS or precise location. Unique viewer records are deduplicated per video and are not cross-video person-level estimates.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
+                Text("Unique viewers are distinct signed-in viewer IDs per video. Country, region and continent are coarse server-derived estimates, never GPS or precise location.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
             }
         }
     }
