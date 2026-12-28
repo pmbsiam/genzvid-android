@@ -199,7 +199,6 @@ internal class AgoraRtcController(
                 publishScreenCaptureAudio=false
                 autoSubscribeAudio=true
                 autoSubscribeVideo=true
-                enableAudioRecordingOrPlayout=true
             })
             "Screen sharing stopped."
         }.getOrElse { it.message ?: "Could not stop screen sharing." }
