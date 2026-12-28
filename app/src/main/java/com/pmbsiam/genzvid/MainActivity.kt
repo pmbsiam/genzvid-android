@@ -658,7 +658,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val targets=(0 until outgoing.length()).mapNotNull { outgoing.optJSONObject(it)?.optJSONObject("data")?.optString("target")?.takeIf(String::isNotBlank) }.toSet()
         val followers=(0 until incoming.length()).mapNotNull { incoming.optJSONObject(it)?.optJSONObject("data")?.optString("follower")?.takeIf(String::isNotBlank) }.toSet()
         val mutual=targets.intersect(followers)
-        val raw=request("GET","/rest/v1/genzvid_close_friends?select=friend_channel_id&owner_channel_id=eq.\${Uri.encode(owner.id)}")
+        val raw=request("GET","/rest/v1/genzvid_close_friends?select=friend_channel_id&owner_channel_id=eq.${Uri.encode(owner.id)}")
         val selectedRows=JSONArray(raw)
         val selected=(0 until selectedRows.length()).mapNotNull { selectedRows.optJSONObject(it)?.optString("friend_channel_id") }.toSet()
         return mutual.sorted().mapNotNull { friendId ->
@@ -678,7 +678,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 JSONObject().put("owner_channel_id",owner.id).put("friend_channel_id",friendChannelId),
                 true,"return=minimal")
         } else {
-            request("DELETE","/rest/v1/genzvid_close_friends?owner_channel_id=eq.\${Uri.encode(owner.id)}&friend_channel_id=eq.\${Uri.encode(friendChannelId)}")
+            request("DELETE","/rest/v1/genzvid_close_friends?owner_channel_id=eq.${Uri.encode(owner.id)}&friend_channel_id=eq.${Uri.encode(friendChannelId)}")
         }
     }
 
@@ -721,7 +721,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         }
         return content.map { post ->
             val views=runCatching {
-                genQuery("content/\${post.id}/views",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
+                genQuery("content/${post.id}/views",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
             }.getOrDefault(JSONArray())
             val viewIds=mutableSetOf<String>()
             for(index in 0 until views.length()) {
@@ -733,7 +733,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 }
             }
             val totals=runCatching {
-                genQuery("content/\${post.id}/watch_totals",JSONArray().put(JSONObject().put("kind","limit").put("value",1)))
+                genQuery("content/${post.id}/watch_totals",JSONArray().put(JSONObject().put("kind","limit").put("value",1)))
             }.getOrDefault(JSONArray())
             val total=totals.optJSONObject(0)?.optJSONObject("data") ?: JSONObject()
             val audience=viewersByContent[post.id]?.size?.takeIf { it>0 } ?: viewIds.size
