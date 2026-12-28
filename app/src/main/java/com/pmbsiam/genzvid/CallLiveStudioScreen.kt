@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.view.SurfaceView
 import io.agora.rtc2.Constants
 import androidx.compose.foundation.background
@@ -13,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,6 +61,30 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     var streamKey by remember { mutableStateOf("") }
     var connectionState by remember { mutableIntStateOf(Constants.CONNECTION_STATE_DISCONNECTED) }
     val remoteUids= remember { mutableStateListOf<Int>() }
+    val projectionManager=remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+    val screenCaptureLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data=result.data
+        if(result.resultCode==Activity.RESULT_OK && data!=null) {
+            val serviceIntent=Intent(context,AgoraMediaProjectionService::class.java)
+            runCatching {
+                if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) ContextCompat.startForegroundService(context,serviceIntent)
+                else context.startService(serviceIntent)
+                scope.launch {
+                    delay(350)
+                    try {
+                        val projection=projectionManager.getMediaProjection(result.resultCode,data)
+                        val message=controller.startScreenShare(projection)
+                        status=message
+                        screenSharing=message.contains("started",true)
+                        if(!screenSharing) context.stopService(serviceIntent)
+                    } catch(e:Exception) {
+                        context.stopService(serviceIntent)
+                        status=e.message ?: "Android screen sharing could not start."
+                    }
+                }
+            }.onFailure { status=it.message ?: "Could not start screen sharing service." }
+        } else status="Screen-capture permission was denied."
+    }
     val controller= remember(context) {
         AgoraRtcController(context,
             onStatus={ value -> status=value },
@@ -176,7 +206,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                         else -> "Room updated."
                     }
                     if(action=="end") {
-                        controller.leave(); activeRoom=null; credentials=null; roomId=""; isOwner=false; isAudience=false; isPublicWatcher=false
+                        controller.leave(); context.stopService(Intent(context,AgoraMediaProjectionService::class.java)); activeRoom=null; credentials=null; roomId=""; isOwner=false; isAudience=false; isPublicWatcher=false
                     }
                 }
             } catch(e:Exception) { status=e.message ?: "Room action failed." }
@@ -193,6 +223,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
             catch(e:Exception) { status=e.message ?: "Leave request failed." }
             finally {
                 controller.leave()
+                context.stopService(Intent(context,AgoraMediaProjectionService::class.java))
                 activeRoom=null;credentials=null;roomId="";isOwner=false;isAudience=false;isPublicWatcher=false
                 remoteUids.clear();busy=false
             }
@@ -256,7 +287,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     }
 
     DisposableEffect(controller) {
-        onDispose { controller.release() }
+        onDispose { controller.release(); context.stopService(Intent(context,AgoraMediaProjectionService::class.java)) }
     }
 
     Column(modifier.fillMaxSize().background(Color(0xFF090B12)).verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
@@ -379,8 +410,11 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
             }
             if(video && !isAudience) {
                 OutlinedButton(onClick={
-                    if(screenSharing) { status=controller.stopScreenShare();screenSharing=false }
-                    else { status=controller.startScreenShare();screenSharing=status.contains("started",true) }
+                    if(screenSharing) {
+                        status=controller.stopScreenShare()
+                        screenSharing=false
+                        context.stopService(Intent(context,AgoraMediaProjectionService::class.java))
+                    } else screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
                 },modifier=Modifier.fillMaxWidth()) { Text(if(screenSharing) "Stop screen sharing" else "Share screen") }
             }
             if(live && isAudience) {
