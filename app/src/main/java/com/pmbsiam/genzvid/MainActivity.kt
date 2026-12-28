@@ -77,7 +77,7 @@ internal data class ChannelProfile(val id:String,val name:String,val handle:Stri
 data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
 internal data class SupportTicket(val id:String,val category:String,val subject:String,val body:String,val status:String,val createdAt:String)
 internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
-internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long,val audienceCountries:List<Pair<String,Int>>)
+internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long,val audienceCountries:List<Pair<String,Int>>,val audienceRegions:List<Pair<String,Int>>,val audienceContinents:List<Pair<String,Int>>)
 internal data class CloseFriendEntry(val channel:ChannelProfile,val selected:Boolean)
 internal data class PlaylistCollection(val id:String,val name:String,val description:String,val visibility:String,val itemCount:Int)
 
@@ -695,6 +695,8 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         }.getOrDefault(JSONArray())
         val viewersByContent=mutableMapOf<String,MutableSet<String>>()
         val countriesByContent=mutableMapOf<String,MutableMap<String,Int>>()
+        val regionsByContent=mutableMapOf<String,MutableMap<String,Int>>()
+        val continentsByContent=mutableMapOf<String,MutableMap<String,Int>>()
         for(index in 0 until engagementRows.length()) {
             val data=engagementRows.optJSONObject(index)?.optJSONObject("data") ?: continue
             val contentId=data.optString("content_id")
@@ -705,6 +707,16 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
             if(country!=null) {
                 val counts=countriesByContent.getOrPut(contentId) { mutableMapOf() }
                 counts[country]=(counts[country] ?: 0)+1
+            }
+            val region=data.optString("region").trim().takeIf { it.isNotBlank() && it.length<=80 }
+            if(region!=null) {
+                val counts=regionsByContent.getOrPut(contentId) { mutableMapOf() }
+                counts[region]=(counts[region] ?: 0)+1
+            }
+            val continent=data.optString("continent").trim().takeIf { it.isNotBlank() && it.length<=10 }
+            if(continent!=null) {
+                val counts=continentsByContent.getOrPut(contentId) { mutableMapOf() }
+                counts[continent]=(counts[continent] ?: 0)+1
             }
         }
         return content.map { post ->
@@ -727,7 +739,9 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
             val audience=viewersByContent[post.id]?.size?.takeIf { it>0 } ?: viewIds.size
             val countries=countriesByContent[post.id].orEmpty().entries
                 .sortedByDescending { it.value }.take(5).map { it.key to it.value }
-            ViewerMetric(post,audience,total.optLong("plays"),total.optLong("seconds"),countries)
+            val regions=regionsByContent[post.id].orEmpty().entries.sortedByDescending { it.value }.take(5).map { it.key to it.value }
+            val continents=continentsByContent[post.id].orEmpty().entries.sortedByDescending { it.value }.take(5).map { it.key to it.value }
+            ViewerMetric(post,audience,total.optLong("plays"),total.optLong("seconds"),countries,regions,continents)
         }.sortedByDescending { it.uniqueViewers }
     }
 
