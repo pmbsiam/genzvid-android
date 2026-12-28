@@ -645,6 +645,14 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     modifier=Modifier.padding(padding)
                 )
                 page=="Service status" -> ServiceStatusScreen(Modifier.padding(padding))
+                page=="Account switcher" -> AccountSwitcherScreen(store,{ channel ->
+                    channelProfile=channel
+                    scope.launch {
+                        try { channelPosts=store.channelFeed(channel.id,"home"); chats=store.threads(); status="Switched to ${channel.name}" }
+                        catch(e:Exception) { status=e.message ?: "Channel switched, but data refresh failed" }
+                    }
+                    page="Home"
+                },Modifier.padding(padding))
                 page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
