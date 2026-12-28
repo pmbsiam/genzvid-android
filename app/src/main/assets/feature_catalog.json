@@ -240,10 +240,10 @@
     },
     {
       "id": "feature-24",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Account Registration and Login",
       "title": "F024 · Account switching",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native Android account switching supports saved Supabase sessions in encrypted preferences and switching between owned channels. Session refresh and active-channel ownership checks are enforced.",
       "notes": "Planned area: Account settings. Sign in for account changes; email confirmation is required for email registration.",
       "action": "",
       "source": "GEN.txt"
@@ -690,10 +690,10 @@
     },
     {
       "id": "feature-69",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Friends, Followers and Connections",
       "title": "F069 · Close friends",
-      "description": "Channel owners can add or remove mutual followers from the Close friends manager. The database enforces owner-only list access, mutual-follow membership and close-friends content visibility. Close-friends posts are text-only; media URLs, thumbnails and galleries are rejected. SQL transaction tests confirm mutual friends can read while non-members cannot. Implemented — backend RLS and privacy regression tests pass.",
+      "description": "Native Close Friends manager lists reciprocal follows and lets the owner add or remove mutual channels. Supabase RLS enforces owner-only access, mutual-follow membership and close-friends content visibility.",
       "notes": "Planned area: Connections. Sign in and select a channel. Connections and channel subscriptions are separate.",
       "action": "",
       "source": "GEN.txt"
@@ -910,10 +910,10 @@
     },
     {
       "id": "feature-91",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "News Feed and Posts",
       "title": "F091 · Link posts",
-      "description": "Text posts automatically render secure HTTPS URLs as clickable external links. Unsafe schemes are never converted into links; new-tab links use noopener/noreferrer. Implemented — regression tests pass.",
+      "description": "Native post rich text renders only secure HTTPS URLs as clickable links and opens them through Android's URI handler. Unsafe URL schemes are not linked.",
       "notes": "Planned area: Home & Create. Publishing requires a signed-in owned channel. No new arbitrary link-upload input is added.",
       "action": "",
       "source": "GEN.txt"
@@ -1850,10 +1850,10 @@
     },
     {
       "id": "feature-185",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Long-Form Video Platform",
       "title": "F185 · Playlist privacy",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native playlist manager creates playlists and supports Public, Followers and Private visibility. Supabase gen_commit validates ownership, and gen_private.can_read enforces collection privacy for both collection documents and pages.",
       "notes": "Planned area: Video player. Playback depends on the source. Downloads exclude YouTube/Drive. Local Library saves are capped at 100 MiB; larger chunked files require a compatible streamed device save.",
       "action": "",
       "source": "GEN.txt"
@@ -3180,10 +3180,10 @@
     },
     {
       "id": "feature-318",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Private Messaging",
       "title": "F318 · Typing indicators",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native chat writes expiring typing-presence documents and polls the other participant every 1.8 seconds. The chat UI displays the typing indicator and expired records are ignored.",
       "notes": "Planned area: Inbox. Private one-to-one messaging requires mutual channel subscriptions. Own/group access rules apply.",
       "action": "",
       "source": "GEN.txt"
@@ -5960,10 +5960,10 @@
     },
     {
       "id": "feature-596",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Creator Studio and Analytics",
       "title": "F596 · Unique viewers",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native Creator Analytics counts distinct authenticated viewer IDs per video from engagement_sessions, with a bounded 1,000-record query and view-record fallback. It also displays plays and watch time.",
       "notes": "Planned area: Creator Studio. Select an owned/editor channel. Some analytics reflect only loaded records; load additional pages where offered.",
       "action": "",
       "source": "GEN.txt"
@@ -6060,10 +6060,10 @@
     },
     {
       "id": "feature-606",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Creator Studio and Analytics",
       "title": "F606 · Audience location",
-      "description": "Creator Studio analytics reports estimated audience country, region and continent using Cloudflare request metadata. Data is coarse IP-based, bounded and normalized; unknown values remain unknown, GPS and precise coordinates are never collected. Implemented — integration and regression tests pass.",
+      "description": "Native Creator Analytics groups server-derived country, region and continent metadata from engagement_sessions. Location is coarse IP-derived metadata only; no GPS or precise coordinates are collected.",
       "notes": "Planned area: Creator Studio. Select an owned/editor channel. Some analytics reflect only loaded records; load additional pages where offered.",
       "action": "",
       "source": "GEN.txt"
@@ -8200,10 +8200,10 @@
     },
     {
       "id": "feature-820",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Performance, Storage and Synchronization",
       "title": "F820 · Multi-device login",
-      "description": "Supabase Auth supports concurrent sessions across devices. Account settings can revoke other refresh sessions without signing out this device, or sign out locally. Session-scope helpers and settings integration have regression tests. Implemented — integration and regression tests pass.",
+      "description": "Native session controls revoke other Supabase refresh sessions with scope=others while preserving the current device. Local sign-out explicitly uses scope=local so other devices remain signed in.",
       "notes": "Planned area: Storage & downloads. Local downloads/drafts belong to this device/browser; clearing browser data removes them.",
       "action": "",
       "source": "GEN.txt"
