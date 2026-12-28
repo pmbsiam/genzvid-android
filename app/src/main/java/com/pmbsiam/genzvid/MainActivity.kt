@@ -151,6 +151,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
     private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true,prefer:String?=null):String = withContext(Dispatchers.IO) {
         val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
             .header("Accept","application/json")
+        if(path.startsWith("/functions/v1/")) b.header("Origin","https://gen-z-vid-supabase.mirpurentertainmentn.chatgpt.site")
         if(auth && !access.isNullOrBlank()) b.header("Authorization","Bearer $access")
         else b.header("Authorization","Bearer $SB_KEY")
         if(!prefer.isNullOrBlank()) b.header("Prefer",prefer)
@@ -600,6 +601,65 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
+    private fun rtcSessionId():String {
+        val existing=prefs.getString("agora_rtc_session_id",null)
+        if(!existing.isNullOrBlank()) return existing
+        val created=java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("agora_rtc_session_id",created).apply()
+        return created
+    }
+
+    private suspend fun rtcArgs():JSONObject {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        return JSONObject().put("channelId",channel.id).put("sessionId",rtcSessionId())
+    }
+
+    suspend fun rtcCreateRoom(mode:String,title:String,chatId:String="",inviteChannels:List<String> = emptyList()):JSONObject {
+        require(mode in setOf("group_audio","group_video","live_audio","live_video")) { "Unsupported room mode." }
+        require(title.trim().length in 1..140) { "Enter a room title between 1 and 140 characters." }
+        val args=rtcArgs().put("mode",mode).put("title",title.trim())
+        if(chatId.isNotBlank()) args.put("chatId",chatId.trim())
+        if(inviteChannels.isNotEmpty()) args.put("inviteChannels",JSONArray(inviteChannels))
+        return JSONObject(request("POST","/functions/v1/gen-agora/rooms/create",args,true))
+    }
+
+    suspend fun rtcRoomAction(action:String,id:String,target:String="",handle:String="",inviteChannels:List<String> = emptyList()):JSONObject {
+        require(action in setOf("join","state","token","leave","end","invite","request","join_speaker","allow_speaker","revoke_speaker","promote","demote","kick","mute","unmute")) { "Unsupported room action." }
+        require(id.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid room ID." }
+        val args=rtcArgs().put("id",id)
+        if(target.isNotBlank()) args.put("target",target)
+        if(handle.isNotBlank()) args.put("handle",handle)
+        if(inviteChannels.isNotEmpty()) args.put("inviteChannels",JSONArray(inviteChannels))
+        return JSONObject(request("POST","/functions/v1/gen-agora/rooms/$action",args,true))
+    }
+
+    suspend fun rtcWatchRoom(id:String):JSONObject {
+        require(id.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid room ID." }
+        return JSONObject(request("POST","/functions/v1/gen-agora/watch",JSONObject().put("id",id),false))
+    }
+
+    suspend fun rtcRoomList():JSONArray {
+        val args=rtcArgs()
+        return JSONArray(request("POST","/functions/v1/gen-agora/rooms/list",args,true))
+    }
+
+    suspend fun rtcIncomingRooms():JSONArray {
+        val args=rtcArgs()
+        return JSONArray(request("POST","/functions/v1/gen-agora/rooms/incoming",args,true))
+    }
+
+    suspend fun rtcGroupChats():JSONArray {
+        val args=rtcArgs()
+        return JSONArray(request("POST","/functions/v1/gen-agora/rooms/groups",args,true))
+    }
+
+    suspend fun rtcStreamKey(action:String,id:String):JSONObject {
+        require(action in setOf("create","revoke")) { "Unsupported stream-key action." }
+        val args=rtcArgs().put("id",id)
+        return JSONObject(request("POST","/functions/v1/gen-agora/stream-key/$action",args,true))
+    }
+
     suspend fun myPlaylists():List<PlaylistCollection> {
         ensureToken()
         val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
