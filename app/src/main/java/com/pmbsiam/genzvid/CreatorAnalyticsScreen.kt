@@ -28,7 +28,7 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
             message="Loading channel analytics…"
             try {
                 metrics=store.creatorUniqueViewerMetrics()
-                message=if(metrics.isEmpty()) "No video, short or audio analytics are available yet." else "Loaded \${metrics.size} published item(s)."
+                message=if(metrics.isEmpty()) "No video, short or audio analytics are available yet." else "Loaded ${metrics.size} published item(s)."
             } catch(e:Exception) { message=e.message ?: "Analytics could not load." }
             finally { busy=false }
         }
@@ -47,7 +47,7 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
             items(metrics,key={it.post.id}) { metric ->
                 Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        Text(metric.post.title.ifBlank { "Untitled \${metric.post.kind}" },color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
+                        Text(metric.post.title.ifBlank { "Untitled ${metric.post.kind}" },color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
                         Text(metric.post.kind.uppercase(),color=Color(0xFFFF9BAF),fontSize=9.sp,fontWeight=FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Column {
@@ -60,7 +60,7 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
                             }
                             Column {
                                 val mins=metric.watchSeconds/60
-                                Text(if(mins>=60) "\${mins/60}h \${mins%60}m" else "\${mins}m",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
+                                Text(if(mins>=60) "${mins/60}h ${mins%60}m" else "${mins}m",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
                                 Text("Watch time",color=Color(0xFF9AA4B5),fontSize=10.sp)
                             }
                         }
