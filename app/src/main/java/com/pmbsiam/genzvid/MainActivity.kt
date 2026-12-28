@@ -116,6 +116,13 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
 
     fun savedAccounts():List<SavedAccount> {
         val array=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val currentId=userId.orEmpty()
+        if(currentId.isNotBlank() && !access.isNullOrBlank() &&
+            (0 until array.length()).none { array.optJSONObject(it)?.optString("user_id")==currentId }) {
+            array.put(JSONObject().put("user_id",currentId).put("email",email.orEmpty())
+                .put("access",access).put("refresh",refresh).put("expires",expires))
+            prefs.edit().putString("saved_accounts",array.toString()).apply()
+        }
         return (0 until array.length()).mapNotNull { i ->
             val row=array.optJSONObject(i) ?: return@mapNotNull null
             val id=row.optString("user_id")
