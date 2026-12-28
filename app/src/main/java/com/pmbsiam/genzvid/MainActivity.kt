@@ -78,6 +78,7 @@ data class NoticeItem(val id:String,val title:String,val subtitle:String,val kin
 internal data class SupportTicket(val id:String,val category:String,val subject:String,val body:String,val status:String,val createdAt:String)
 internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
 internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long)
+internal data class CloseFriendEntry(val channel:ChannelProfile,val selected:Boolean)
 
 internal class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
@@ -598,6 +599,42 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
+    suspend fun closeFriendCandidates():List<CloseFriendEntry> {
+        ensureToken()
+        val owner=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        val outgoing=genQuery("links",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","follower").put("op","==").put("value",owner.id))
+            .put(JSONObject().put("kind","limit").put("value",100)))
+        val incoming=genQuery("links",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","target").put("op","==").put("value",owner.id))
+            .put(JSONObject().put("kind","limit").put("value",100)))
+        val targets=(0 until outgoing.length()).mapNotNull { outgoing.optJSONObject(it)?.optJSONObject("data")?.optString("target")?.takeIf(String::isNotBlank) }.toSet()
+        val followers=(0 until incoming.length()).mapNotNull { incoming.optJSONObject(it)?.optJSONObject("data")?.optString("follower")?.takeIf(String::isNotBlank) }.toSet()
+        val mutual=targets.intersect(followers)
+        val raw=request("GET","/rest/v1/genzvid_close_friends?select=friend_channel_id&owner_channel_id=eq.\${Uri.encode(owner.id)}")
+        val selectedRows=JSONArray(raw)
+        val selected=(0 until selectedRows.length()).mapNotNull { selectedRows.optJSONObject(it)?.optString("friend_channel_id") }.toSet()
+        return mutual.sorted().mapNotNull { friendId ->
+            val data=runCatching { genGet("channels/$friendId") }.getOrNull() ?: return@mapNotNull null
+            CloseFriendEntry(ChannelProfile(friendId,data.optString("name","GEN Z VID channel"),
+                data.optString("handle"),data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner"))),
+                friendId in selected)
+        }
+    }
+
+    suspend fun setCloseFriend(friendChannelId:String,enabled:Boolean) {
+        ensureToken()
+        val owner=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        require(friendChannelId.isNotBlank() && friendChannelId!=owner.id) { "Choose a different channel." }
+        if(enabled) {
+            request("POST","/rest/v1/genzvid_close_friends",
+                JSONObject().put("owner_channel_id",owner.id).put("friend_channel_id",friendChannelId),
+                true,"return=minimal")
+        } else {
+            request("DELETE","/rest/v1/genzvid_close_friends?owner_channel_id=eq.\${Uri.encode(owner.id)}&friend_channel_id=eq.\${Uri.encode(friendChannelId)}")
+        }
+    }
+
     suspend fun creatorUniqueViewerMetrics():List<ViewerMetric> {
         ensureToken()
         val channel=myChannelProfile() ?: throw IllegalStateException("Select a channel before opening analytics.")
