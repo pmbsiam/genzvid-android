@@ -935,6 +935,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 )
                 page=="Analytics" -> CreatorAnalyticsScreen(store,Modifier.padding(padding))
                 page=="Close friends" -> CloseFriendsScreen(store,Modifier.padding(padding))
+                page=="Playlist privacy" -> PlaylistPrivacyScreen(store,Modifier.padding(padding))
                 page=="Service status" -> ServiceStatusScreen(Modifier.padding(padding))
                 page=="Account lifecycle" -> AccountLifecycleScreen(store,Modifier.padding(padding))
                 page=="Account switcher" -> AccountSwitcherScreen(store,{ channel ->
