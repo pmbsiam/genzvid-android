@@ -711,7 +711,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     }
                     page="Home"
                 },Modifier.padding(padding))
-                page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
+                page=="Live" -> CallLiveStudioScreen(store,Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
         }
