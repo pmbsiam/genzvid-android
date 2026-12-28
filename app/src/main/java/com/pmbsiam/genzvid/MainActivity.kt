@@ -1010,6 +1010,34 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
             }
         }
     }
+    val realtimeRefreshJob=remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    DisposableEffect(loggedIn,store) {
+        val realtime=if(loggedIn) RealtimeSyncClient(store,
+            onChange={ collection,path,event ->
+                realtimeRefreshJob.value?.cancel()
+                realtimeRefreshJob.value=scope.launch {
+                    delay(350)
+                    try {
+                        when {
+                            (collection=="content" || collection=="catalog") && (page=="Home" || page=="Search") ->
+                                posts=store.feed(if(page=="Search") "For you" else section)
+                            collection.startsWith("chats/") && page=="Inbox" && selectedChat!=null ->
+                                messages=store.messages(selectedChat!!.id)
+                            collection=="channels" && page=="Channel" && channelProfile!=null ->
+                                channelPosts=store.channelFeed(channelProfile!!.id,channelMode)
+                        }
+                    } catch(e:Exception) { status="Live sync refresh failed: "+(e.message ?: "unknown error") }
+                }
+            },
+            onStatus={ value -> status=value }
+        ) else null
+        realtime?.start()
+        onDispose {
+            realtime?.stop()
+            realtimeRefreshJob.value?.cancel()
+        }
+    }
+
     LaunchedEffect(loggedIn,section,page,channelMode) {
         if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section); if(store.offlineFeedUsed) status="Offline mode · showing saved public posts" } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
