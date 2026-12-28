@@ -50,7 +50,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Upload settings","Settings & help","Gallery uploads and transfer limits","Upload settings"),
         HubTool("Notification settings","Settings & help","Categories, previews and quiet hours","Notification settings"),
         HubTool("Notifications","Settings & help","In-app notifications","Notifications"),
-        HubTool("Help & support","Settings & help","Private tickets, bugs, feedback and appeals","Help"),
+        HubTool("Help & support","Settings & help","Private tickets, bugs, feedback and appeals","Support"),
         HubTool("How to use","Settings & help","Step-by-step user manual","How to use"),
         HubTool("All features · 929","Settings & help","Every documented feature and its current status","Features"),
     )
