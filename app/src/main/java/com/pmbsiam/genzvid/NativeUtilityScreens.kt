@@ -105,7 +105,7 @@ fun SearchScreen(posts:List<PostItem>,onOpen:(PostItem)->Unit,modifier:Modifier=
                         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(post.title.ifBlank { "Untitled ${post.kind}" },color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
                             Text(post.author+" · "+post.kind,color=Color(0xFFFF9BAF),fontSize=11.sp)
-                            if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Color(0xFF9AA4B5),fontSize=12.sp,maxLines=2)
+                            if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Color(0xFF9AA4B5),fontSize=12.sp,maxLines=2)
                         }
                     }
                 }

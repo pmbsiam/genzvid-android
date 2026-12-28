@@ -24,13 +24,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
@@ -92,9 +95,52 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         refresh=o.optString("refresh_token",refresh)
         expires=System.currentTimeMillis()/1000 + o.optLong("expires_in",3600)
         val user=o.optJSONObject("user") ?: JSONObject()
+        val accountId=user.optString("id",userId).orEmpty()
+        val accountEmail=user.optString("email",email).orEmpty()
+        val accounts=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val updated=JSONArray()
+        for(i in 0 until accounts.length()) {
+            val item=accounts.optJSONObject(i) ?: continue
+            if(item.optString("user_id")!=accountId) updated.put(item)
+        }
+        if(accountId.isNotBlank() && !access.isNullOrBlank()) {
+            updated.put(JSONObject().put("user_id",accountId).put("email",accountEmail)
+                .put("access",access).put("refresh",refresh).put("expires",expires))
+        }
         prefs.edit().putString("access",access).putString("refresh",refresh)
-            .putLong("expires",expires).putString("user_id",user.optString("id",userId))
-            .putString("email",user.optString("email",email)).apply()
+            .putLong("expires",expires).putString("user_id",accountId)
+            .putString("email",accountEmail).putString("saved_accounts",updated.toString()).apply()
+    }
+
+    data class SavedAccount(val userId:String,val email:String)
+
+    fun savedAccounts():List<SavedAccount> {
+        val array=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val currentId=userId.orEmpty()
+        if(currentId.isNotBlank() && !access.isNullOrBlank() &&
+            (0 until array.length()).none { array.optJSONObject(it)?.optString("user_id")==currentId }) {
+            array.put(JSONObject().put("user_id",currentId).put("email",email.orEmpty())
+                .put("access",access).put("refresh",refresh).put("expires",expires))
+            prefs.edit().putString("saved_accounts",array.toString()).apply()
+        }
+        return (0 until array.length()).mapNotNull { i ->
+            val row=array.optJSONObject(i) ?: return@mapNotNull null
+            val id=row.optString("user_id")
+            if(id.isBlank()) null else SavedAccount(id,row.optString("email"))
+        }
+    }
+
+    suspend fun switchSavedAccount(accountId:String):String {
+        val array=runCatching { JSONArray(prefs.getString("saved_accounts","[]") ?: "[]") }.getOrElse { JSONArray() }
+        val row=(0 until array.length()).mapNotNull { array.optJSONObject(it) }.firstOrNull { it.optString("user_id")==accountId }
+            ?: throw IllegalArgumentException("Saved account not found on this device.")
+        access=row.optString("access").takeIf { it.isNotBlank() }
+        refresh=row.optString("refresh").takeIf { it.isNotBlank() }
+        expires=row.optLong("expires",0L)
+        prefs.edit().putString("access",access).putString("refresh",refresh).putLong("expires",expires)
+            .putString("user_id",accountId).putString("email",row.optString("email")).apply()
+        ensureToken()
+        return row.optString("email")
     }
     private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true,prefer:String?=null):String = withContext(Dispatchers.IO) {
         val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
@@ -288,6 +334,34 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return ChannelProfile(id,data.optString("name","GEN Z VID channel"),data.optString("handle"),
             data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner")))
     }
+
+    suspend fun ownedChannels():List<ChannelProfile> {
+        ensureToken()
+        val uid=userId ?: throw IllegalStateException("Sign in to switch channels.")
+        val rows=genQuery("channels",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","owner_uid").put("op","==").put("value",uid))
+            .put(JSONObject().put("kind","limit").put("value",100)))
+        return (0 until rows.length()).mapNotNull { index ->
+            val row=rows.optJSONObject(index) ?: return@mapNotNull null
+            val id=row.optString("path").substringAfterLast("/")
+            val data=row.optJSONObject("data") ?: genGet("channels/$id") ?: return@mapNotNull null
+            if(id.isBlank()) return@mapNotNull null
+            ChannelProfile(id,data.optString("name","GEN Z VID channel"),data.optString("handle"),
+                data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner")))
+        }
+    }
+
+    suspend fun switchActiveChannel(channelId:String) {
+        ensureToken()
+        require(channelId.isNotBlank()) { "Choose a channel." }
+        val uid=userId ?: throw IllegalStateException("Sign in to switch channels.")
+        val owned=ownedChannels()
+        require(owned.any { it.id==channelId }) { "This channel does not belong to the signed-in account." }
+        val operation=JSONObject().put("path","users/$uid").put("op","set")
+            .put("data",JSONObject().put("active_channel",channelId))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
     suspend fun channelFeed(channelId:String,mode:String):List<PostItem> {
         ensureToken()
         if(channelId.isBlank()) return emptyList()
@@ -354,6 +428,50 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 .put("sender",mine).put("text",text)
                 .put("created_at",JSONObject().put("__op","serverTimestamp")))
         request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+        // Resolve @handles against real channel records and create mention notifications.
+        val handles=Regex("@([A-Za-z0-9_.]{2,30})").findAll(text).map { it.groupValues[1] }.distinct()
+        for(handle in handles) {
+            runCatching {
+                val matches=genQuery("channels",JSONArray()
+                    .put(JSONObject().put("kind","where").put("field","handle").put("op","==").put("value",handle))
+                    .put(JSONObject().put("kind","limit").put("value",5)))
+                for(i in 0 until matches.length()) {
+                    val row=matches.optJSONObject(i) ?: continue
+                    val target=row.optString("path").substringAfterLast("/")
+                    if(target.isBlank() || target==mine) continue
+                    request("POST","/rest/v1/genzvid_mentions",
+                        JSONObject().put("content_id",messageId).put("actor_channel_id",mine)
+                            .put("mentioned_channel_id",target),
+                        true,"return=minimal")
+                }
+            }
+        }
+    }
+
+    suspend fun updateTyping(threadId:String,isTyping:Boolean) {
+        ensureToken()
+        val mine=activeChannel()
+        if(mine.isBlank() || threadId.isBlank()) return
+        val operation=JSONObject().put("path","chats/$threadId/typing/$mine").put("op","set")
+            .put("data",JSONObject().put("channel_id",mine).put("is_typing",isTyping)
+                .put("expires_at",System.currentTimeMillis()+8000L)
+                .put("updated_at",JSONObject().put("__op","serverTimestamp")))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
+
+    suspend fun otherParticipantTyping(threadId:String):Boolean {
+        ensureToken()
+        val mine=activeChannel()
+        if(mine.isBlank() || threadId.isBlank()) return false
+        val rows=genQuery("chats/$threadId/typing",JSONArray()
+            .put(JSONObject().put("kind","limit").put("value",30)))
+        val now=System.currentTimeMillis()
+        for(i in 0 until rows.length()) {
+            val data=rows.optJSONObject(i)?.optJSONObject("data") ?: continue
+            if(data.optString("channel_id")!=mine && data.optBoolean("is_typing") && data.optLong("expires_at")>now) return true
+        }
+        return false
     }
     suspend fun subscriptionUpdates():List<NoticeItem> {
         ensureToken()
@@ -430,7 +548,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
-    private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
+    private fun clear() { access=null;refresh=null;expires=0;prefs.edit().remove("access").remove("refresh").remove("expires").remove("user_id").remove("email").remove("pkce_verifier").apply() }
 }
 
 class MainActivity : ComponentActivity() {
@@ -467,6 +585,9 @@ class MainActivity : ComponentActivity() {
 private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
+    val systemDensity=LocalDensity.current
+    val savedTextScale=context.getSharedPreferences("genzvid_settings",android.content.Context.MODE_PRIVATE).getString("text_size","Default")
+    val accessibleFontScale=when(savedTextScale) { "Large" -> 1.15f; "Extra large" -> 1.30f; else -> systemDensity.fontScale }
     var page by remember { mutableStateOf("Home") }
     var section by remember { mutableStateOf("For you") }
     var channelMode by remember { mutableStateOf("home") }
@@ -483,6 +604,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var selectedPost by remember { mutableStateOf<PostItem?>(null) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
+    var otherTyping by remember { mutableStateOf(false) }
     var cameraDenied by remember { mutableStateOf(false) }
     var pendingCameraAction by remember { mutableStateOf("camera") }
     var showMenu by remember { mutableStateOf(false) }
@@ -491,6 +613,16 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var privacyMode by remember { mutableStateOf("Everyone") }
     var settingsDetail by remember { mutableStateOf("") }
     var notices by remember { mutableStateOf<List<NoticeItem>>(emptyList()) }
+
+    LaunchedEffect(page,selectedChat?.id) {
+        val threadId=selectedChat?.id
+        if(page=="Inbox" && threadId!=null) {
+            while(true) {
+                otherTyping=runCatching { store.otherParticipantTyping(threadId) }.getOrDefault(false)
+                kotlinx.coroutines.delay(1800)
+            }
+        } else otherTyping=false
+    }
 
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
@@ -525,6 +657,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         selectedChat?.let { try { messages=store.messages(it.id) } catch(e:Exception){ status=e.message ?: "Messages could not load" } }
     }
 
+    CompositionLocalProvider(LocalDensity provides Density(systemDensity.density,accessibleFontScale)) {
     MaterialTheme(colorScheme=darkColorScheme(background=Ink,surface=Panel,primary=Accent,onSurface=Color.White,onBackground=Color.White)) {
         Scaffold(containerColor=Ink,
             topBar={ TopAppBar(title={Row(verticalAlignment=Alignment.CenterVertically){
@@ -565,6 +698,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="API connections" -> ApiConnectionsScreen(Modifier.padding(padding))
                 page=="Search" -> SearchScreen(posts,{ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
                 page=="Downloads" -> DownloadsScreen(Modifier.padding(padding))
+                page=="Saved" -> SavedPostsScreen({ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
                 page=="Video editor" -> VideoEditorScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
@@ -580,8 +714,11 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     section,{section=it},posts,{ post -> selectedPost=post; page="Player" },{ status="This item has no playable video URL yet." },Modifier.padding(padding))
                 page=="Player" && selectedPost!=null -> VideoPlayerScreen(selectedPost!!,{ selectedPost=null; page="Home" },Modifier.padding(padding))
                 page=="Inbox" && selectedChat!=null -> ChatScreen(selectedChat!!,messages,draft,{draft=it},status,
-                    { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
-                    { selectedChat=null;page="Inbox" },Modifier.padding(padding))
+                    { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);store.updateTyping(selectedChat!!.id,false);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
+                    { selectedChat=null;page="Inbox" },
+                    otherTyping,
+                    { value -> val threadId=selectedChat!!.id; scope.launch { kotlinx.coroutines.delay(350); runCatching { store.updateTyping(threadId,value.isNotBlank()) } } },
+                    Modifier.padding(padding))
                 page=="Inbox" -> InboxScreen(chats,status,{ selectedChat=it },Modifier.padding(padding))
                 page=="Camera" -> CameraScreen(cameraDenied,status,
                     { pendingCameraAction="Video"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
@@ -608,10 +745,33 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     store=store,
                     modifier=Modifier.padding(padding)
                 )
-                page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
+                page=="Service status" -> ServiceStatusScreen(Modifier.padding(padding))
+                page=="Account switcher" -> AccountSwitcherScreen(store,{ channel ->
+                    channelProfile=channel
+                    scope.launch {
+                        try { channelPosts=store.channelFeed(channel.id,"home"); chats=store.threads(); status="Switched to ${channel.name}" }
+                        catch(e:Exception) { status=e.message ?: "Channel switched, but data refresh failed" }
+                    }
+                    page="Home"
+                },{ accountEmail ->
+                    email=accountEmail
+                    loggedIn=true
+                    selectedChat=null
+                    scope.launch {
+                        try {
+                            channelProfile=store.myChannelProfile()
+                            channelPosts=channelProfile?.let { store.channelFeed(it.id,"home") }.orEmpty()
+                            chats=store.threads()
+                            status="Signed in as ${accountEmail}"
+                        } catch(e:Exception) { status=e.message ?: "Account switched, data refresh failed" }
+                    }
+                    page="Home"
+                },Modifier.padding(padding))
+                page=="Live" -> CallLiveStudioScreen(store,Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
         }
+    }
     }
 }
 
@@ -659,7 +819,7 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
                         }
                     }
                     if(p.title.isNotBlank()) Text(p.title,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                    if(p.body.isNotBlank() && p.body!=p.title) Text(p.body,color=Muted,fontSize=13.sp)
+                    if(p.body.isNotBlank() && p.body!=p.title) PostRichText(p.body,color=Muted,fontSize=13.sp)
                 }
             }
         }
@@ -675,6 +835,8 @@ private fun formatDuration(seconds:Long):String {
 private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Modifier) {
     val context=LocalContext.current
     val activity=context as? MainActivity
+    var playbackSpeed by remember(post.id) { mutableStateOf(1f) }
+    var downloadStatus by remember(post.id) { mutableStateOf("") }
     val mediaType=post.mediaType.lowercase().ifBlank { post.kind.lowercase() }
     val isImage=mediaType=="image" || mediaType=="photo" || post.kind.equals("image",true)
     val player=remember(post.mediaUrl,isImage) {
@@ -717,7 +879,34 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                 Spacer(Modifier.width(10.dp))
                 Column { Text(post.author,fontWeight=FontWeight.Bold,color=Color.White); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
             }
-            if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted)
+            if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted)
+            Text("Playback speed",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                listOf(0.5f,0.75f,1f,1.25f,1.5f,2f).forEach { speed ->
+                    FilterChip(selected=playbackSpeed==speed,onClick={
+                        playbackSpeed=speed
+                        player?.setPlaybackSpeed(speed)
+                    },label={ Text(if(speed==1f) "1×" else "${speed}×",fontSize=10.sp) })
+                }
+            }
+            EmailShareButton(post.title,post.body,post.mediaUrl)
+            OutlinedButton(onClick={
+                val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\n\n")
+                val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
+                context.startActivity(Intent.createChooser(send,"Share with"))
+            },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
+            OutlinedButton(onClick={
+                try {
+                    val downloadId=queueGenZVidDownload(context,post.mediaUrl,post.title)
+                    downloadStatus="Download queued · ID $downloadId"
+                } catch(error:Exception) {
+                    downloadStatus=error.message ?: "Download could not start"
+                }
+            },enabled=post.mediaUrl.startsWith("https://"),modifier=Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Download,null); Spacer(Modifier.width(7.dp)); Text("Download to device")
+            }
+            if(downloadStatus.isNotBlank()) Text(downloadStatus,color=Muted,fontSize=11.sp)
+            SavePostButton(post,Modifier.fillMaxWidth())
         }
     }
 }
@@ -749,11 +938,11 @@ private fun InboxScreen(chats:List<ThreadItem>,status:String,onOpen:(ThreadItem)
 }
 
 @Composable
-private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,status:String,onSend:()->Unit,onBack:()->Unit,modifier:Modifier=Modifier) {
+private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,onDraft:(String)->Unit,status:String,onSend:()->Unit,onBack:()->Unit,typing:Boolean,onTyping:(String)->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack){Icon(Icons.Filled.ArrowBack,null)}
-            Column { Text(chat.title,fontWeight=FontWeight.Bold); Text("GEN Z VID chat",color=Muted,fontSize=11.sp) }
+            Column { Text(chat.title,fontWeight=FontWeight.Bold); Text(if(typing) "typing…" else "GEN Z VID chat",color=if(typing) Accent else Muted,fontSize=11.sp) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items(messages) { m ->
@@ -764,9 +953,10 @@ private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,o
                 }
             }
         }
+        if(typing) Text("${chat.title} is typing…",color=Accent,fontSize=11.sp,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))
         if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
         Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            OutlinedTextField(draft,onDraft,modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
+            OutlinedTextField(draft,{ value -> onDraft(value); onTyping(value) },modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
             IconButton(onClick=onSend){Icon(Icons.Filled.Send,null,tint=Accent)}
         }
     }
@@ -890,7 +1080,7 @@ private fun ChannelScreen(
                                 Text(post.title.ifBlank { "Untitled content" },color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                                 Text("${post.kind} · ${post.durationSeconds.takeIf { it>0 }?.let { formatDuration(it) } ?: "GEN Z VID"}",
                                     color=Muted,fontSize=11.sp)
-                                if(post.body.isNotBlank() && post.body!=post.title) Text(post.body,color=Muted,fontSize=12.sp,maxLines=3)
+                                if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted,fontSize=12.sp,maxLines=3)
                             }
                         }
                     }

@@ -24,6 +24,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Shorts","Watch & discover","Swipe through short videos","Shorts"),
         HubTool("Search","Watch & discover","Videos, people, chapters and collections","Search"),
         HubTool("Watch live","Watch & discover","Watch video live or listen to a podcast live","Live"),
+        HubTool("Calls & Live Studio","Create & manage","Create VPS call and live broadcast sessions","Live"),
         HubTool("Status","Watch & discover","Open active video statuses","Status"),
         HubTool("Community","Watch & discover","Posts from creators","Community"),
         HubTool("Create / Upload","Create & manage","Upload from your gallery or create a post","Upload"),
@@ -41,8 +42,10 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Events","People & conversations","Events, invitations and RSVPs","Events"),
         HubTool("Library","Your library","History, playlists and saved videos","Library"),
         HubTool("Your channel","Your library","Open your selected channel","Channel"),
+        HubTool("Switch account / channel","Your library","Switch between channels owned by your signed-in account","Account switcher"),
         HubTool("Collections","Your library","Playlists, shows, courses and podcasts","Collections"),
         HubTool("Downloaded Videos","Your library","Videos stored on this device","Downloads"),
+        HubTool("Saved videos & posts","Your library","Bookmark videos and posts for later on this device","Saved"),
         HubTool("Settings","Settings & help","Account, themes, device and accessibility","Settings"),
         HubTool("Content preferences","Settings & help","Muted channels, keywords and favorite creators","Preferences"),
         HubTool("Calling settings","Settings & help","Calling service and permissions","Calling settings"),
@@ -52,6 +55,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Notifications","Settings & help","In-app notifications","Notifications"),
         HubTool("Help & support","Settings & help","Private tickets, bugs, feedback and appeals","Support"),
         HubTool("How to use","Settings & help","Step-by-step user manual","How to use"),
+        HubTool("Service status","Settings & help","Live website and Supabase Auth reachability","Service status"),
         HubTool("All features · 929","Settings & help","Every documented feature and its current status","Features"),
     )
     val groups=tools.groupBy { it.group }
