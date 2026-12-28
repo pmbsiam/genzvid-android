@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private val playlistPrivacyOptions=listOf("public","unlisted","followers","private")
+private val playlistPrivacyOptions=listOf("public","followers","private")
 
 @Composable
 internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifier) {
@@ -99,7 +99,7 @@ internal fun PlaylistPrivacyScreen(store:SupabaseStore,modifier:Modifier=Modifie
                 }
             }
             item {
-                Text("Public: discoverable to viewers allowed by the channel's own visibility. Unlisted: direct link access where the channel is visible. Followers: only the channel owner/editors and followers. Private: only the owner/editors.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
+                Text("Public: discoverable to viewers allowed by the channel's own visibility. Followers: only the channel owner/editors and followers. Private: only the owner/editors.",color=Color(0xFF9AA4B5),fontSize=10.sp,modifier=Modifier.padding(vertical=8.dp))
             }
         }
     }
