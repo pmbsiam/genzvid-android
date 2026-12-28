@@ -1,5 +1,12 @@
 package com.pmbsiam.genzvid
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -61,4 +68,21 @@ internal fun PostRichText(
             }
         }
     )
+}
+
+
+@Composable
+internal fun EmailShareButton(title:String,description:String,shareUrl:String) {
+    val context=LocalContext.current
+    OutlinedButton(
+        onClick={
+            val body=listOf(description,shareUrl).filter { it.isNotBlank() }.joinToString("\n\n")
+            val uri=Uri.Builder().scheme("mailto").path("")
+                .appendQueryParameter("subject",title.ifBlank { "GEN Z VID" })
+                .appendQueryParameter("body",body)
+                .build()
+            runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO,uri)) }
+        },
+        modifier=Modifier.fillMaxWidth()
+    ) { Text("Share by email") }
 }
