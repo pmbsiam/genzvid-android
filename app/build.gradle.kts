@@ -10,8 +10,8 @@ android {
         applicationId = "com.pmbsiam.genzvid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.5.0"
+        versionCode = 21
+        versionName = "2.6.0"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -35,6 +35,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("io.agora.rtc:full-sdk:4.7.1")
+    implementation("io.agora.rtc:full-screen-sharing:4.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
