@@ -897,7 +897,8 @@ private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,o
                 }
             }
         }
-        if(typing) Text("${chat.title} is typing…",color=Accent,fontSize=11.sp,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))\n        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
+        if(typing) Text("${chat.title} is typing…",color=Accent,fontSize=11.sp,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))
+        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp))
         Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
             OutlinedTextField(draft,{ value -> onDraft(value); onTyping(value) },modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
             IconButton(onClick=onSend){Icon(Icons.Filled.Send,null,tint=Accent)}
