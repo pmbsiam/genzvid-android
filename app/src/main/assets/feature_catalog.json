@@ -7550,10 +7550,10 @@
     },
     {
       "id": "feature-755",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Languages, Themes and Accessibility",
       "title": "F755 · Screen reader support",
-      "description": "Native accessibility controls now include text scaling, high contrast, reduced-motion preference, link underlining, polite screen-reader announcements and a skip-navigation action; physical TalkBack acceptance remains pending.",
+      "description": "Native accessibility panel implemented with global text scaling, high-contrast Material controls and link text, reduced-motion preference, underlined links, polite screen-reader status announcements, accessible control labels and a skip-navigation action. Physical TalkBack acceptance remains a validation item.",
       "notes": "Planned area: Accessibility. Preferences apply to this browser. Source captions and device accessibility support vary.",
       "action": "",
       "source": "GEN.txt"
