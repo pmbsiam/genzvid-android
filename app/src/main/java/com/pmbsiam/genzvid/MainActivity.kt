@@ -1004,7 +1004,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 listOf("Home","Shorts","+","Inbox","You").forEach { tab ->
                     val icon=when(tab){"Home"->Icons.Filled.Home;"Shorts"->Icons.Filled.Bolt;"+"->Icons.Filled.AddCircle;"Inbox"->Icons.Filled.ChatBubbleOutline;else->Icons.Filled.AccountCircle}
                     NavigationBarItem(selected=page==tab,onClick={
-                        if(tab=="+") { pendingCameraAction="camera"; cameraLauncher.launch(Manifest.permission.CAMERA) }
+                        if(tab=="+") { page="Resumable upload" }
                         else page=tab
                     },icon={Icon(icon,contentDescription=tab)},label={Text(tab,fontSize=10.sp)},
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=Accent,indicatorColor=Color(0xFF38202B),selectedTextColor=Color.White,unselectedTextColor=Muted))
@@ -1015,7 +1015,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Features" -> FeatureCatalogScreen({page="Home"},Modifier.padding(padding))
                 page=="Hub" -> AppHubScreen({ destination ->
                     when(destination) {
-                        "Upload" -> { page="Camera"; uploadLauncher.launch("*/*") }
+                        "Upload" -> { page="Resumable upload" }
                         "Notification settings" -> { settingsDetail="Notifications"; page="SettingsDetail" }
                         "Terms of Service" -> { settingsDetail="legal:terms-of-service"; page="SettingsDetail" }
                         "Privacy Policy" -> { settingsDetail="legal:privacy-policy"; page="SettingsDetail" }
@@ -1032,6 +1032,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Saved" -> SavedPostsScreen({ post -> selectedPost=post; page="Player" },Modifier.padding(padding))
                 page=="Video editor" -> VideoEditorScreen(Modifier.padding(padding))
                 page=="Creator toolkit" -> CreatorToolkitScreen(Modifier.padding(padding))
+                page=="Resumable upload" -> ResumableUploadScreen(store,Modifier.padding(padding))
                 page=="Creator assistant" -> CreatorAssistantScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
