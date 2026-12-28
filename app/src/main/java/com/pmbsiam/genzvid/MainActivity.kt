@@ -395,7 +395,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
     private suspend fun activeChannel():String {
         val uid=userId ?: return ""
         val saved=genGet("users/$uid")?.optString("active_channel").orEmpty()
-        if(saved.isNotBlank()) return saved
+        if(saved.isNotBlank()) { prefs.edit().putString("active_channel_id",saved).apply(); return saved }
         // Match the website's sessionChannelReady behaviour: if no active channel
         // was saved yet, use the first channel owned by this authenticated account.
         val owned=genQuery("channels",JSONArray()
@@ -404,6 +404,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val first=owned.optJSONObject(0) ?: return ""
         val path=first.optString("path")
         val channelId=path.substringAfterLast("/")
+        if(channelId.isNotBlank()) prefs.edit().putString("active_channel_id",channelId).apply()
         return channelId
     }
     private fun messageTime(data:JSONObject):String {
@@ -449,6 +450,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
             .put("data",JSONObject().put("active_channel",channelId))
         request("POST","/rest/v1/rpc/gen_commit",JSONObject()
             .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+        prefs.edit().putString("active_channel_id",channelId).apply()
     }
     suspend fun channelFeed(channelId:String,mode:String):List<PostItem> {
         ensureToken()
@@ -506,6 +508,77 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
             ChatMessage(data.optString("sender"),data.optString("text"),messageTime(data))
         }
     }
+    suspend fun publishTextPost(text:String,postId:String=java.util.UUID.randomUUID().toString().replace("-",""),channelOverride:String=""):String {
+        ensureToken()
+        val uid=userId ?: throw IllegalStateException("Sign in to publish a post.")
+        val channelId=channelOverride.ifBlank { activeChannel() }
+        if(channelId.isBlank()) throw IllegalStateException("Choose a channel before publishing.")
+        val clean=text.trim()
+        require(clean.isNotBlank() && clean.length<=20000) { "Post text must be between 1 and 20,000 characters." }
+        val title=clean.lineSequence().firstOrNull().orEmpty().take(120).ifBlank { "Community post" }
+        val data=JSONObject()
+            .put("channel_id",channelId).put("owner_uid",uid)
+            .put("kind","community").put("visibility","public")
+            .put("title",title).put("description",clean)
+            .put("publish_at",System.currentTimeMillis()).put("expires",0)
+            .put("draft",false).put("chapter_search",true).put("remix_allowed",true)
+            .put("poll",JSONArray()).put("media_url","").put("thumbnail","")
+            .put("media_gallery",JSONArray()).put("category","other")
+            .put("created_at",JSONObject().put("__op","serverTimestamp"))
+        val operation=JSONObject().put("path","content/$postId").put("op","set").put("data",data)
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+        val handles=Regex("@([A-Za-z0-9_.]{2,30})").findAll(clean).map { it.groupValues[1] }.distinct()
+        for(handle in handles) {
+            runCatching {
+                val matches=genQuery("channels",JSONArray()
+                    .put(JSONObject().put("kind","where").put("field","handle").put("op","==").put("value",handle))
+                    .put(JSONObject().put("kind","limit").put("value",5)))
+                for(i in 0 until matches.length()) {
+                    val row=matches.optJSONObject(i) ?: continue
+                    val target=row.optString("path").substringAfterLast("/")
+                    if(target.isBlank() || target==channelId) continue
+                    request("POST","/rest/v1/genzvid_mentions",
+                        JSONObject().put("content_id",postId).put("actor_channel_id",channelId).put("mentioned_channel_id",target),
+                        true,"return=minimal")
+                }
+            }
+        }
+        return postId
+    }
+
+    fun queueTextPost(text:String):String {
+        val uid=userId ?: throw IllegalStateException("Sign in before queueing a post.")
+        val clean=text.trim()
+        require(clean.isNotBlank() && clean.length<=20000) { "Post text must be between 1 and 20,000 characters." }
+        val id=java.util.UUID.randomUUID().toString().replace("-","")
+        val rows=runCatching { JSONArray(prefs.getString("offline_queued_posts","[]")) }.getOrDefault(JSONArray())
+        rows.put(JSONObject().put("id",id).put("text",clean).put("owner_uid",uid)
+            .put("channel_id",prefs.getString("active_channel_id","").orEmpty())
+            .put("queued_at",System.currentTimeMillis()))
+        prefs.edit().putString("offline_queued_posts",rows.toString()).apply()
+        return id
+    }
+
+    fun queuedTextPosts():JSONArray = runCatching { JSONArray(prefs.getString("offline_queued_posts","[]")) }.getOrDefault(JSONArray())
+
+    suspend fun syncQueuedTextPosts():Int {
+        ensureToken()
+        val uid=userId ?: return 0
+        val current=queuedTextPosts()
+        val remaining=JSONArray()
+        var synced=0
+        for(i in 0 until current.length()) {
+            val row=current.optJSONObject(i) ?: continue
+            if(row.optString("owner_uid")!=uid) { remaining.put(row); continue }
+            try {
+                publishTextPost(row.optString("text"),row.optString("id"),row.optString("channel_id"))
+                synced++
+            } catch(e:Exception) { remaining.put(row) }
+        }
+        prefs.edit().putString("offline_queued_posts",remaining.toString()).apply()
+        return synced
+    }
+
     suspend fun sendMessage(threadId:String,text:String) {
         ensureToken()
         val mine=activeChannel()
