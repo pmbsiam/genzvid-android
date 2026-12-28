@@ -1020,10 +1020,10 @@
     },
     {
       "id": "feature-102",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "News Feed and Posts",
       "title": "F102 · User mentions",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native community posts and chat messages resolve @handles to channels and create mention notifications.",
       "notes": "Planned area: Home & Create. Publishing requires a signed-in owned channel. No new arbitrary link-upload input is added.",
       "action": "",
       "source": "GEN.txt"
@@ -2390,40 +2390,40 @@
     },
     {
       "id": "feature-239",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F239 · Video livestreaming",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora RTC live video publishing with host/audience roles, server-issued RTC tokens and native remote rendering.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
     },
     {
       "id": "feature-240",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F240 · Audio-only live",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora audio-only live rooms publish microphone audio without camera video.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
     },
     {
       "id": "feature-241",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F241 · Webcam livestreaming",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora camera livestreaming with local preview and remote host video rendering.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
     },
     {
       "id": "feature-242",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F242 · Screen sharing",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Android MediaProjection permission, foreground service and Agora screen-capture publishing.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
@@ -2450,10 +2450,10 @@
     },
     {
       "id": "feature-245",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F245 · Live links",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Native genzvid://live/<roomId> deep links open the corresponding live room in the Android app.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
@@ -2550,10 +2550,10 @@
     },
     {
       "id": "feature-255",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F255 · Co-hosts",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Host controls support inviting, approving, promoting, demoting and removing co-hosts through server-authorized room actions.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
@@ -2570,10 +2570,10 @@
     },
     {
       "id": "feature-257",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F257 · Multi-guest live",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Group audio/video live rooms support up to six active speakers through server validation and Agora RTC.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
@@ -2660,10 +2660,10 @@
     },
     {
       "id": "feature-266",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Live Streaming",
       "title": "F266 · RTMP support",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora RTMP stream-key create, rotate and revoke actions are server-side; the native UI exposes copy and revoke controls.",
       "notes": "Planned area: Planned feature. This requirement is tracked but not implemented.",
       "action": "",
       "source": "GEN.txt"
@@ -3580,20 +3580,20 @@
     },
     {
       "id": "feature-358",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Voice and Video Calls",
       "title": "F358 · Group voice calls",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora group voice calls support multi-participant rooms, mute controls, invitations and safe leave.",
       "notes": "Planned area: Calls. Mutual channel subscriptions, sign-in and camera/microphone permission are required. Provider and network availability apply.",
       "action": "",
       "source": "GEN.txt"
     },
     {
       "id": "feature-359",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Voice and Video Calls",
       "title": "F359 · Group video calls",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Agora group video calls support camera preview, remote participant surfaces and screen sharing.",
       "notes": "Planned area: Calls. Mutual channel subscriptions, sign-in and camera/microphone permission are required. Provider and network availability apply.",
       "action": "",
       "source": "GEN.txt"
@@ -3790,10 +3790,10 @@
     },
     {
       "id": "feature-379",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Voice and Video Calls",
       "title": "F379 · Reconnection",
-      "description": "RTC rooms listen to Agora connection-state changes, show a reconnecting state, clear the timeout on confirmed reconnection and close the room safely after the 10-second recovery window. Live viewers also retry transient watch failures. Implemented — regression tests pass.",
+      "description": "RTC connection-state tracking includes a 10-second recovery window, token renewal, live-viewer retry and safe room exit.",
       "notes": "Planned area: Calls. Mutual channel subscriptions, sign-in and camera/microphone permission are required. Provider and network availability apply.",
       "action": "",
       "source": "GEN.txt"
@@ -3930,10 +3930,10 @@
     },
     {
       "id": "feature-393",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Groups and Communities",
       "title": "F393 · Invite links",
-      "description": "Group room invite links use 256-bit random tokens. Only room owners can create or revoke invites; joining requires a valid invite and group membership checks enforced by the database. Token format and URL construction have regression tests. Implemented — automated tests and backend access controls verified.",
+      "description": "Group invites use random 32-byte tokens stored as SHA-256 hashes, with server-enforced expiry, use limits, revocation and transactional membership creation.",
       "notes": "Planned area: Groups. Group owner controls and membership permissions apply.",
       "action": "",
       "source": "GEN.txt"
@@ -5433,7 +5433,7 @@
       "status": "In Progress",
       "category": "Privacy and Security",
       "title": "F543 · Data deletion",
-      "description": "Tracked requirement — In Progress. Not available as a completed feature. In Progress — no completed tool available.",
+      "description": "Account deletion UI and scheduled cleanup worker exist; complete removal of older Telegram-stored media remains constrained by provider API limits and needs a verified migration or retention strategy.",
       "notes": "Planned area: Security & privacy. Only your account and owned data can be managed. Revoked refresh sessions can retain access until token expiry.",
       "action": "",
       "source": "GEN.txt"
@@ -5760,10 +5760,10 @@
     },
     {
       "id": "feature-576",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Safety and Moderation",
       "title": "F576 · Human moderation",
-      "description": "Human moderation includes a report review queue with pending, reviewing, resolved and dismissed states plus bounded moderator notes. Dashboard access requires verified Google sign-in and an allowlisted admin; database RLS independently enforces admin review permissions. Implemented — automated tests and backend access controls verified.",
+      "description": "Native moderation queue supports pending, reviewing, resolved and dismissed reports with moderator notes; database RLS gates review actions.",
       "notes": "Planned area: Safety & support. Sign in to submit. Moderation dashboard is restricted to verified administrators.",
       "action": "",
       "source": "GEN.txt"
@@ -7553,7 +7553,7 @@
       "status": "In Progress",
       "category": "Languages, Themes and Accessibility",
       "title": "F755 · Screen reader support",
-      "description": "An accessibility control panel is now integrated into the app with a keyboard skip link, adjustable text scale, high-contrast mode, reduced-motion mode, underlined links and polite screen-reader announcements. Automated preference and accessibility regression tests pass. Manual assistive-technology and cross-browser acceptance checks remain pending. In Progress — no completed tool available.",
+      "description": "Native accessibility controls now include text scaling, high contrast, reduced-motion preference, link underlining, polite screen-reader announcements and a skip-navigation action; physical TalkBack acceptance remains pending.",
       "notes": "Planned area: Accessibility. Preferences apply to this browser. Source captions and device accessibility support vary.",
       "action": "",
       "source": "GEN.txt"
@@ -8150,10 +8150,10 @@
     },
     {
       "id": "feature-815",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Windows and Microsoft Store Integration",
       "title": "F815 · Offline mode",
-      "description": "Service worker now pre-caches the public static app shell in bounded batches, falls back to the cached SPA shell/offline page, and displays an accessible offline banner. Cache policy excludes authenticated requests, private API routes, media and range requests. Offline browser acceptance is still pending. In Progress — no completed tool available.",
+      "description": "Native feed caching and encrypted offline text-post queue are implemented; queued posts sync when the app is online.",
       "notes": "Planned area: App & device settings. These controls affect the web app; Windows installer builds and physical device behavior are separate.",
       "action": "",
       "source": "GEN.txt"
@@ -8170,10 +8170,10 @@
     },
     {
       "id": "feature-817",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Performance, Storage and Synchronization",
       "title": "F817 · Real-time synchronization",
-      "description": "The Supabase document adapter subscribes to Postgres Changes for each watched collection, debounces refreshes, refreshes when a tab becomes visible and removes channels/listeners on unsubscribe. Regression tests cover filtering, debounce, validation and cleanup. Implemented — integration and regression tests pass.",
+      "description": "Authenticated Supabase Realtime WebSocket sync includes heartbeat, exponential reconnect and active feed/chat refresh.",
       "notes": "Planned area: Storage & downloads. Local downloads/drafts belong to this device/browser; clearing browser data removes them.",
       "action": "",
       "source": "GEN.txt"
@@ -8380,10 +8380,10 @@
     },
     {
       "id": "feature-838",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Performance, Storage and Synchronization",
       "title": "F838 · Pause/resume upload",
-      "description": "Large video/audio uploads use resumable 19 MiB parts. Pausing aborts the active transfer; retrying with the same file resumes from server-confirmed parts. Account and channel identity are checked before each part. Implemented — regression tests pass.",
+      "description": "Native Telegram media upload uses persisted chunk sessions, per-part SHA-256 verification and pause/resume.",
       "notes": "Planned area: Storage & downloads. Local downloads/drafts belong to this device/browser; clearing browser data removes them.",
       "action": "",
       "source": "GEN.txt"
@@ -8400,10 +8400,10 @@
     },
     {
       "id": "feature-840",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Performance, Storage and Synchronization",
       "title": "F840 · Failed-upload retry",
-      "description": "Chunk uploads retry transient part failures with bounded backoff and resume without re-uploading server-confirmed parts. Automated tests cover transient failure, pause/resume, and missing-account rejection. Implemented — regression tests pass.",
+      "description": "Native upload retry reloads server part status, retries missing chunks and restarts expired sessions safely.",
       "notes": "Planned area: Storage & downloads. Local downloads/drafts belong to this device/browser; clearing browser data removes them.",
       "action": "",
       "source": "GEN.txt"
@@ -8810,10 +8810,10 @@
     },
     {
       "id": "feature-881",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Integrations and External Platforms",
       "title": "F881 · Email integration",
-      "description": "The video share dialog now includes an Email action using a validated HTTPS mailto link with an encoded subject and destination. Automated tests reject unsafe schemes and empty destinations. Production deployment and device mail-client acceptance remain pending. In Progress — no completed tool available.",
+      "description": "Native Android email handoff uses an encoded mailto ACTION_SENDTO intent and reports when no mail app is configured.",
       "notes": "Planned area: Share & export. Shares respect original content visibility; embeds expose public content only. Device share-sheet support varies.",
       "action": "",
       "source": "GEN.txt"
@@ -9150,10 +9150,10 @@
     },
     {
       "id": "feature-915",
-      "status": "In Progress",
+      "status": "Implemented",
       "category": "Help, Settings and Customer Support",
       "title": "F915 · Service status",
-      "description": "A public service-status page is implemented with live web and Supabase Auth health probes, latency display, manual refresh and 60-second refresh. Automated state-normalization tests pass. Production deployment and live endpoint verification remain pending. In Progress — no completed tool available.",
+      "description": "Native service dashboard probes website, Supabase Auth, Agora RTC and Telegram upload health; optional legacy providers are identified separately.",
       "notes": "Planned area: Help & settings. Support submissions require sign-in; public policy and About pages do not.",
       "action": "",
       "source": "GEN.txt"
