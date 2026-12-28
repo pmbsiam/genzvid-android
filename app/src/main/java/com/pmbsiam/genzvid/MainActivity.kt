@@ -1171,6 +1171,15 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         }
     }
 
+    LaunchedEffect(loggedIn) {
+        if(loggedIn) {
+            while(true) {
+                runCatching { store.syncQueuedTextPosts() }
+                delay(60_000)
+            }
+        }
+    }
+
     LaunchedEffect(loggedIn,section,page,channelMode) {
         if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section); if(store.offlineFeedUsed) status="Offline mode · showing saved public posts" } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
@@ -1231,6 +1240,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Resumable upload" -> ResumableUploadScreen(store,Modifier.padding(padding))
                 page=="Moderation" -> ModerationScreen(store,Modifier.padding(padding))
                 page=="Group invite links" -> GroupInviteLinksScreen(store,Modifier.padding(padding),pendingInviteToken)
+                page=="Create community post" -> CreateCommunityPostScreen(store,Modifier.padding(padding))
                 page=="Creator assistant" -> CreatorAssistantScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
