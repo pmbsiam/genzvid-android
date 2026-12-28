@@ -14,6 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 data class NativeAccessibilityOptions(
     val highContrast:Boolean=false,
@@ -71,7 +72,7 @@ private fun AccessibilityToggle(title:String,description:String,checked:Boolean,
             Text(title,color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=13.sp)
             Text(description,color=Color(0xFF9AA4B5),fontSize=10.sp)
         }
-        Switch(checked=checked,onCheckedChange=onChecked)
+        Switch(checked=checked,onCheckedChange=onChecked,modifier=Modifier.semantics { contentDescription=title })
     }
 }
 
