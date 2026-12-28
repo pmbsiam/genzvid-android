@@ -37,10 +37,21 @@ internal fun ServiceStatusScreen(modifier:Modifier=Modifier) {
                 connectTimeout=8000
                 readTimeout=8000
                 instanceFollowRedirects=true
+                setRequestProperty("Origin","https://gen-z-vid-supabase.mirpurentertainmentn.chatgpt.site")
             }
             val code=connection.responseCode
+            val body=runCatching {
+                (if(code>=400) connection.errorStream else connection.inputStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            }.getOrDefault("")
+            val json=runCatching { org.json.JSONObject(body) }.getOrNull()
+            val configured=when {
+                json?.has("configured")==true -> json.optBoolean("configured")
+                json?.has("ready")==true -> json.optBoolean("ready")
+                else -> null
+            }
+            val detail=when(configured) { true -> " · Configured"; false -> " · Not configured"; else -> "" }
             val elapsed=(System.nanoTime()-start)/1_000_000
-            NativeProbeResult(label,endpoint,"HTTP $code",elapsed,code in 200..399)
+            NativeProbeResult(label,endpoint,"HTTP $code$detail",elapsed,code in 200..399 && configured!=false)
         } catch(e:Exception) {
             NativeProbeResult(label,endpoint,e.message?.take(100) ?: "Unavailable",null,false)
         } finally { connection?.disconnect() }
@@ -54,7 +65,11 @@ internal fun ServiceStatusScreen(modifier:Modifier=Modifier) {
             try {
                 results=listOf(
                     probe("GEN Z VID website","https://gen-z-vid-supabase.mirpurentertainmentn.chatgpt.site/"),
-                    probe("Supabase Auth","https://qudvzcpdxxsmazcultpg.supabase.co/auth/v1/health")
+                    probe("Supabase Auth","https://qudvzcpdxxsmazcultpg.supabase.co/auth/v1/health"),
+                    probe("Video & voice gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/health"),
+                    probe("Cloud media storage","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/cloudinary-health"),
+                    probe("Telegram upload gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-upload/health"),
+                    probe("Agora live gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-agora/health")
                 )
                 checkedAt=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",java.util.Locale.getDefault()).format(java.util.Date())
             } catch(e:Exception) { error=e.message ?: "Status check failed" }
@@ -91,7 +106,7 @@ internal fun ServiceStatusScreen(modifier:Modifier=Modifier) {
             }
             if(error.isNotBlank()) item { Text(error,color=Color(0xFFFF9BAF),fontSize=12.sp) }
             if(checkedAt.isNotBlank()) item { Text("Last checked · $checkedAt",color=Color(0xFF9AA4B5),fontSize=11.sp) }
-            item { Text("This screen does not probe private VPS gateways, Telegram storage, payment providers or live-stream ingest. Those require their own configured health endpoints.",color=Color(0xFF9AA4B5),fontSize=11.sp) }
+            item { Text("A configured status confirms the provider endpoint reports ready. It does not verify a real media publish, playback, call or live ingest from this device.",color=Color(0xFF9AA4B5),fontSize=11.sp) }
         }
     }
 }
