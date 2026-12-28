@@ -70,7 +70,7 @@ private data class ChatMessage(val sender:String,val text:String,val time:String
 private data class ChannelProfile(val id:String,val name:String,val handle:String,val description:String,val logo:String,val banner:String)
 data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
 
-private class SupabaseStore(private val activity: ComponentActivity) {
+internal class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
         val key = MasterKey.Builder(activity).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(activity,"genzvid_session",key,
@@ -94,11 +94,12 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             .putLong("expires",expires).putString("user_id",user.optString("id",userId))
             .putString("email",user.optString("email",email)).apply()
     }
-    private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true):String = withContext(Dispatchers.IO) {
+    private suspend fun request(method:String,path:String,body:JSONObject?=null,auth:Boolean=true,prefer:String?=null):String = withContext(Dispatchers.IO) {
         val b=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
             .header("Accept","application/json")
         if(auth && !access.isNullOrBlank()) b.header("Authorization","Bearer $access")
         else b.header("Authorization","Bearer $SB_KEY")
+        if(!prefer.isNullOrBlank()) b.header("Prefer",prefer)
         if(body!=null) b.header("Content-Type","application/json").method(method,body.toString().toRequestBody(jsonType))
         else b.method(method, if(method=="GET") null else ByteArray(0).toRequestBody(null))
         http.newCall(b.build()).execute().use { response ->
@@ -385,6 +386,46 @@ private class SupabaseStore(private val activity: ComponentActivity) {
             }
         }
         return notices.distinctBy { it.kind+":"+it.id }.sortedByDescending { it.created }.take(120)
+    }
+    suspend fun supportTickets():List<SupportTicket> {
+        ensureToken()
+        if(!signedIn) throw IllegalStateException("Sign in to open Support Center.")
+        val raw=request("GET","/rest/v1/support_tickets?select=id,category,subject,body,status,created_at&order=created_at.desc&limit=100")
+        val rows=JSONArray(raw)
+        return (0 until rows.length()).mapNotNull { i ->
+            val row=rows.optJSONObject(i) ?: return@mapNotNull null
+            SupportTicket(row.optString("id"),row.optString("category"),row.optString("subject"),
+                row.optString("body"),row.optString("status"),row.optString("created_at"))
+        }
+    }
+    suspend fun createSupportTicket(category:String,subject:String,body:String):SupportTicket {
+        ensureToken()
+        if(!signedIn) throw IllegalStateException("Sign in to send a support request.")
+        require(category in setOf("bug","feedback","feature_request","appeal","deletion_request","safety"))
+        require(subject.trim().length in 1..140 && body.trim().length in 1..5000)
+        val payload=JSONObject().put("owner_uid",userId).put("category",category)
+            .put("subject",subject.trim()).put("body",body.trim()).put("status","open")
+        val raw=request("POST","/rest/v1/support_tickets?select=id,category,subject,body,status,created_at",payload,true,"return=representation")
+        val row=JSONArray(raw).optJSONObject(0) ?: throw IllegalStateException("Support request was not saved.")
+        return SupportTicket(row.optString("id"),row.optString("category"),row.optString("subject"),
+            row.optString("body"),row.optString("status"),row.optString("created_at"))
+    }
+    suspend fun supportReplies(ticketId:String):List<SupportReply> {
+        ensureToken()
+        require(ticketId.matches(Regex("^[0-9a-fA-F-]{36}$")))
+        val raw=request("GET","/rest/v1/support_replies?select=id,author_uid,body,created_at&ticket_id=eq.$ticketId&order=created_at.asc&limit=200")
+        val rows=JSONArray(raw)
+        return (0 until rows.length()).mapNotNull { i ->
+            val row=rows.optJSONObject(i) ?: return@mapNotNull null
+            SupportReply(row.optString("id"),row.optString("author_uid"),row.optString("body"),row.optString("created_at"))
+        }
+    }
+    suspend fun replyToSupportTicket(ticketId:String,body:String) {
+        ensureToken()
+        require(ticketId.matches(Regex("^[0-9a-fA-F-]{36}$")))
+        require(body.trim().length in 1..5000)
+        val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
+        request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
     suspend fun signOut() { request("POST","/auth/v1/logout",JSONObject(),true); clear() }
     private fun clear() { access=null;refresh=null;expires=0;prefs.edit().clear().apply() }
