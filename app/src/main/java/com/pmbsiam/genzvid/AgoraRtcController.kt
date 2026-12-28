@@ -52,7 +52,7 @@ internal class AgoraRtcController(
             }
             override fun onUserOffline(uid:Int,reason:Int) {
                 remoteUsers=remoteUsers-uid
-                onRemoteUsers(remoteUsers)
+                postUsers(remoteUsers)
             }
             override fun onConnectionStateChanged(state:Int,reason:Int) {
                 val text=when(state) {
