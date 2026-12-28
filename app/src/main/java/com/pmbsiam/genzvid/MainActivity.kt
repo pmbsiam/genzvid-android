@@ -1139,7 +1139,12 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Home" -> HomeScreen(loggedIn,email,{email=it},password,{password=it},status,busy,
                     { busy=true; status=""; scope.launch { try{store.passwordLogin(email,password);loggedIn=true;status="Welcome back"}catch(e:Exception){status=e.message ?: "Sign in failed"};busy=false } },
                     { try{store.googleLogin()}catch(e:Exception){status=e.message.orEmpty()} },
-                    section,{section=it},posts,{ post -> selectedPost=post; page="Player" },{ status="This item has no playable video URL yet." },Modifier.padding(padding))
+                    section,{section=it},posts,{ post -> selectedPost=post; page="Player" },{ status="This item has no playable video URL yet." },
+                    { user,mail,pass -> busy=true; scope.launch { try { val result=store.registerWithEmail(mail,pass,user); status=if(result.optString("access_token").isNotBlank()) "Account created and signed in." else "Account created. Check your email for the verification code."; loggedIn=store.signedIn } catch(e:Exception) { status=e.message ?: "Account registration failed" }; busy=false } },
+                    { mail,code -> busy=true; scope.launch { try { store.verifyEmailOtp(mail,code); loggedIn=store.signedIn; status="Email verified. Welcome to GEN Z VID." } catch(e:Exception) { status=e.message ?: "Email verification failed" }; busy=false } },
+                    { mail -> busy=true; scope.launch { try { store.resendEmailOtp(mail); status="A new verification code has been sent." } catch(e:Exception) { status=e.message ?: "Could not resend verification code" }; busy=false } },
+                    { mail -> busy=true; scope.launch { try { store.sendPasswordRecovery(mail); status="If this email is registered, a password recovery link has been sent." } catch(e:Exception) { status=e.message ?: "Could not send recovery email" }; busy=false } },
+                    Modifier.padding(padding))
                 page=="Player" && selectedPost!=null -> VideoPlayerScreen(selectedPost!!,{ selectedPost=null; page="Home" },Modifier.padding(padding))
                 page=="Inbox" && selectedChat!=null -> ChatScreen(selectedChat!!,messages,draft,{draft=it},status,
                     { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);store.updateTyping(selectedChat!!.id,false);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
@@ -1209,7 +1214,12 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
 
 @Composable
 private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,password:String,onPassword:(String)->Unit,status:String,busy:Boolean,onLogin:()->Unit,onGoogle:()->Unit,
-                       section:String,onSection:(String)->Unit,posts:List<PostItem>,onOpenPost:(PostItem)->Unit,onUnavailable:()->Unit,modifier:Modifier=Modifier) {
+                       section:String,onSection:(String)->Unit,posts:List<PostItem>,onOpenPost:(PostItem)->Unit,onUnavailable:()->Unit,
+                       onRegister:(String,String,String)->Unit,onVerifyOtp:(String,String)->Unit,onResendOtp:(String)->Unit,onRecover:(String)->Unit,
+                       modifier:Modifier=Modifier) {
+    var registerMode by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var emailOtp by remember { mutableStateOf("") }
     LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item { Text("Your world. Your stage.",fontSize=25.sp,fontWeight=FontWeight.Black); Text("Watch, create and connect.",color=Muted) }
         if(!logged) item {
@@ -1218,7 +1228,18 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
                     Text("Sign in to GEN Z VID",fontSize=19.sp,fontWeight=FontWeight.Bold)
                     OutlinedTextField(email,onEmail,label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(password,onPassword,label={Text("Password")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Button(onClick=onLogin,enabled=!busy && email.isNotBlank() && password.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text(if(busy)"Signing in…" else "Sign in") }
+                    if(registerMode) {
+                        OutlinedTextField(username,{username=it},label={Text("Username")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        Button(onClick={onRegister(username,email,password)},enabled=!busy && email.isNotBlank() && password.length>=8 && username.length>=3,modifier=Modifier.fillMaxWidth()) { Text(if(busy) "Creating account…" else "Create account") }
+                        OutlinedTextField(emailOtp,{emailOtp=it.filter(Char::isDigit).take(8)},label={Text("Email verification code")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        Button(onClick={onVerifyOtp(email,emailOtp)},enabled=!busy && email.isNotBlank() && emailOtp.length>=6,modifier=Modifier.fillMaxWidth()) { Text("Verify email code") }
+                        TextButton(onClick={onResendOtp(email),enabled=!busy && email.contains("@")}) { Text("Resend verification code",color=Accent) }
+                        TextButton(onClick={registerMode=false}) { Text("Back to sign in",color=Muted) }
+                    } else {
+                        Button(onClick=onLogin,enabled=!busy && email.isNotBlank() && password.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text(if(busy)"Signing in…" else "Sign in") }
+                        TextButton(onClick={onRecover(email),enabled=!busy && email.contains("@")}) { Text("Forgot password? Send recovery email",color=Accent) }
+                        OutlinedButton(onClick={registerMode=true},modifier=Modifier.fillMaxWidth()) { Text("Create a new account") }
+                    }
                     OutlinedButton(onClick=onGoogle,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.AccountCircle,null); Spacer(Modifier.width(8.dp)); Text("Continue with Google") }
                     Text("Use the same account you use on the GEN Z VID website.",color=Muted,fontSize=12.sp)
                 }
