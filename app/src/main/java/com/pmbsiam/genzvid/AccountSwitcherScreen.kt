@@ -30,6 +30,7 @@ internal fun AccountSwitcherScreen(
     var active by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Loading channels…") }
     var busy by remember { mutableStateOf(false) }
+    var confirmRevoke by remember { mutableStateOf(false) }
     fun refresh() {
         scope.launch {
             busy=true
@@ -103,5 +104,23 @@ internal fun AccountSwitcherScreen(
             }
         }
         OutlinedButton(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Refresh channels") }
+        OutlinedButton(onClick={confirmRevoke=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Sign out other devices") }
+        if(confirmRevoke) AlertDialog(
+            onDismissRequest={confirmRevoke=false},
+            title={Text("Sign out other devices?")},
+            text={Text("Other active sessions will be revoked. This device will remain signed in.")},
+            confirmButton={
+                TextButton(onClick={
+                    confirmRevoke=false
+                    scope.launch {
+                        busy=true
+                        try { store.revokeOtherSessions(); status="Other device sessions have been revoked. This device remains signed in." }
+                        catch(e:Exception) { status=e.message ?: "Could not revoke other sessions." }
+                        busy=false
+                    }
+                }) { Text("Revoke other sessions") }
+            },
+            dismissButton={ TextButton(onClick={confirmRevoke=false}) { Text("Cancel") } }
+        )
     }
 }
