@@ -690,6 +690,31 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return JSONArray(request("POST","/functions/v1/gen-agora/rooms/groups",args,true))
     }
 
+    suspend fun createGroupInvite(roomId:String,expiresSeconds:Int,maxUses:Int):JSONObject {
+        ensureToken()
+        require(roomId.matches(Regex("^room_[A-Za-z0-9_-]{20,80}$"))) { "Invalid group chat ID." }
+        require(expiresSeconds in 300..2592000 && maxUses in 1..100) { "Invalid invite expiry or use limit." }
+        return JSONObject(request("POST","/rest/v1/rpc/gen_create_group_invite",
+            JSONObject().put("p_room_id",roomId).put("p_expires_seconds",expiresSeconds).put("p_max_uses",maxUses),true))
+    }
+
+    suspend fun acceptGroupInvite(token:String):JSONObject {
+        ensureToken()
+        require(token.matches(Regex("^[0-9a-f]{64}$"))) { "Invalid invite code." }
+        return JSONObject(request("POST","/rest/v1/rpc/gen_accept_group_invite",JSONObject().put("p_token",token),true))
+    }
+
+    suspend fun listGroupInvites(roomId:String):JSONArray {
+        ensureToken()
+        return JSONArray(request("POST","/rest/v1/rpc/gen_list_group_invites",JSONObject().put("p_room_id",roomId),true))
+    }
+
+    suspend fun revokeGroupInvite(tokenHash:String):JSONObject {
+        ensureToken()
+        require(tokenHash.matches(Regex("^[0-9a-f]{64}$"))) { "Invalid invite reference." }
+        return JSONObject(request("POST","/rest/v1/rpc/gen_revoke_group_invite",JSONObject().put("p_token_hash",tokenHash),true))
+    }
+
     suspend fun moderationReports():JSONArray {
         ensureToken()
         return JSONArray(request("GET","/rest/v1/content_reports?select=id,content_id,reason,details,status,moderator_note,created_at&order=created_at.desc&limit=100",null,true))
