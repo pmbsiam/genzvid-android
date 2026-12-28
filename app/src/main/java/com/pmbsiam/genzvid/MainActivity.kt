@@ -77,7 +77,7 @@ internal data class ChannelProfile(val id:String,val name:String,val handle:Stri
 data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
 internal data class SupportTicket(val id:String,val category:String,val subject:String,val body:String,val status:String,val createdAt:String)
 internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
-internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long)
+internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long,val audienceCountries:List<Pair<String,Int>>)
 internal data class CloseFriendEntry(val channel:ChannelProfile,val selected:Boolean)
 
 internal class SupabaseStore(private val activity: ComponentActivity) {
@@ -658,7 +658,17 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 genQuery("content/\${post.id}/watch_totals",JSONArray().put(JSONObject().put("kind","limit").put("value",1)))
             }.getOrDefault(JSONArray())
             val total=totals.optJSONObject(0)?.optJSONObject("data") ?: JSONObject()
-            ViewerMetric(post,uniqueIds.size,total.optLong("plays"),total.optLong("seconds"))
+            val sessions=runCatching {
+                genQuery("content/\${post.id}/playback_sessions",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
+            }.getOrDefault(JSONArray())
+            val countries=mutableMapOf<String,Int>()
+            for(index in 0 until sessions.length()) {
+                val row=sessions.optJSONObject(index)?.optJSONObject("data") ?: continue
+                val country=row.optString("country").uppercase().takeIf { it.matches(Regex("^[A-Z]{2}$")) } ?: continue
+                if(row.optBoolean("counted",true)) countries[country]=(countries[country] ?: 0)+1
+            }
+            ViewerMetric(post,uniqueIds.size,total.optLong("plays"),total.optLong("seconds"),
+                countries.entries.sortedByDescending { it.value }.take(5).map { it.key to it.value })
         }.sortedByDescending { it.uniqueViewers }
     }
 
