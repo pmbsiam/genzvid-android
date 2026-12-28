@@ -21,10 +21,12 @@ import kotlinx.coroutines.launch
 internal fun AccountSwitcherScreen(
     store:SupabaseStore,
     onSwitched:(ChannelProfile)->Unit,
+    onAccountSwitched:(String)->Unit,
     modifier:Modifier=Modifier
 ) {
     val scope= rememberCoroutineScope()
     var channels by remember { mutableStateOf<List<ChannelProfile>>(emptyList()) }
+    var accounts by remember { mutableStateOf<List<SupabaseStore.SavedAccount>>(emptyList()) }
     var active by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Loading channels…") }
     var busy by remember { mutableStateOf(false) }
@@ -32,6 +34,7 @@ internal fun AccountSwitcherScreen(
         scope.launch {
             busy=true
             try {
+                accounts=store.savedAccounts()
                 channels=store.ownedChannels()
                 active=store.myChannelProfile()?.id.orEmpty()
                 status=if(channels.isEmpty()) "No channels are linked to this account." else "${channels.size} channel(s) available"
@@ -42,9 +45,35 @@ internal fun AccountSwitcherScreen(
     LaunchedEffect(Unit) { refresh() }
     Column(modifier.fillMaxSize().background(Color(0xFF090B12)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text("Switch account / channel",fontSize=24.sp,fontWeight=FontWeight.Black,color=Color.White)
-        Text("Choose another channel owned by your signed-in GEN Z VID account. This does not sign into a different email account.",fontSize=12.sp,color=Color(0xFF9AA4B5))
+        Text("Switch between saved sign-in accounts or channels owned by the active account. Sessions are stored in encrypted app preferences.",fontSize=12.sp,color=Color(0xFF9AA4B5))
         Text(status,color=Color(0xFFFF9BAF),fontSize=12.sp)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            item { Text("Saved sign-in accounts",color=Color(0xFFFF9BAF),fontWeight=FontWeight.Bold,fontSize=13.sp) }
+            items(accounts,key={"account-${it.userId}"}) { account ->
+                val selected=account.userId==store.userId
+                Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().clickable(enabled=!busy && !selected) {
+                    scope.launch {
+                        busy=true
+                        try {
+                            val accountEmail=store.switchSavedAccount(account.userId)
+                            status="Switched to ${accountEmail.ifBlank { account.userId }}"
+                            onAccountSwitched(accountEmail)
+                        } catch(e:Exception) { status=e.message ?: "Could not switch account" }
+                        busy=false
+                    }
+                }) {
+                    Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).background(Color(0xFF303849),CircleShape),Alignment.Center) {
+                            Text(account.email.take(1).uppercase().ifBlank { "A" },color=Color.White,fontWeight=FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(account.email.ifBlank { account.userId },Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.SemiBold)
+                        if(selected) Text("CURRENT",color=Color(0xFF70D6A0),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        else Text("Switch",color=Color(0xFFFF6684),fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
+            item { Text("Channels in this account",color=Color(0xFFFF9BAF),fontWeight=FontWeight.Bold,fontSize=13.sp,modifier=Modifier.padding(top=8.dp)) }
             items(channels,key={it.id}) { channel ->
                 Surface(color=Color(0xFF171B25),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().clickable(enabled=!busy && channel.id!=active) {
                     scope.launch {
