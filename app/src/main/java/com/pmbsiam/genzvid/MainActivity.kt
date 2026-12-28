@@ -705,7 +705,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         catch(e:Exception){ status=e.message ?: "Login could not be completed" }
     }
     LaunchedEffect(loggedIn,section,page,channelMode) {
-        if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section) } catch(e:Exception){ status=e.message ?: "Feed could not load" }
+        if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section); if(store.offlineFeedUsed) status="Offline mode · showing saved public posts" } catch(e:Exception){ status=e.message ?: "Feed could not load" }
         if(loggedIn && page=="Inbox") try { chats=store.threads() } catch(e:Exception){ status=e.message ?: "Inbox could not load" }
         if(loggedIn && page=="Notifications") try { notices=store.subscriptionUpdates() } catch(e:Exception) { status=e.message ?: "Notifications could not load" }
         if(loggedIn && page=="Channel") try {
