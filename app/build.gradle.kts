@@ -10,8 +10,8 @@ android {
         applicationId = "com.pmbsiam.genzvid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.3.6"
+        versionCode = 18
+        versionName = "2.3.7"
     }
     buildFeatures { compose = true }
     compileOptions {
