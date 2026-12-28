@@ -11,6 +11,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 
 data class NativeAccessibilityOptions(
     val highContrast:Boolean=false,
@@ -71,3 +74,9 @@ private fun AccessibilityToggle(title:String,description:String,checked:Boolean,
         Switch(checked=checked,onCheckedChange=onChecked)
     }
 }
+
+@Composable
+internal fun accessibilityLiveRegionModifier():Modifier =
+    if(LocalAccessibilityOptions.current.screenReaderAnnouncements)
+        Modifier.semantics { liveRegion=LiveRegionMode.Polite }
+    else Modifier
