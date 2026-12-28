@@ -39,6 +39,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Creator Assistant · 20 tools","Create & manage","Writing helpers, chapters, subtitles, speech-to-text and text-to-speech","Creator assistant"),
         HubTool("Inbox","People & conversations","Messages, emoji, stickers and calls","Inbox"),
         HubTool("Friends & requests","People & conversations","Find people and manage friendships","Friends"),
+        HubTool("Close Friends","People & conversations","Choose mutual connections for close-friends content","Close friends"),
         HubTool("Following","People & conversations","Channels your current channel follows","Following"),
         HubTool("Starred messages","People & conversations","Private message bookmarks","Starred messages"),
         HubTool("Events","People & conversations","Events, invitations and RSVPs","Events"),
