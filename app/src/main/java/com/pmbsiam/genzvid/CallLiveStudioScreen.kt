@@ -325,7 +325,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                 OutlinedTextField(value=chatId,onValueChange={chatId=it.trim()},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Group chat ID")})
                 OutlinedTextField(value=inviteChannels,onValueChange={inviteChannels=it},modifier=Modifier.fillMaxWidth(),minLines=2,label={Text("Mutual channel IDs (comma separated, up to 5)")})
             }
-            Button(onClick={createRoom},enabled=!busy && profile!=null && roomTitle.isNotBlank(),modifier=Modifier.fillMaxWidth()) {
+            Button(onClick={createRoom()},enabled=!busy && profile!=null && roomTitle.isNotBlank(),modifier=Modifier.fillMaxWidth()) {
                 Text(if(busy) "Please wait…" else if(roomMode.startsWith("group_")) "Create group call" else "Go live now")
             }
 
@@ -473,7 +473,7 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                 }
                 Button(onClick={roomAction("end")},enabled=!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB52E4C))) { Text("End live broadcast") }
             }
-            OutlinedButton(onClick={leaveRoom},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Leave room") }
+            OutlinedButton(onClick={leaveRoom()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Leave room") }
         }
 
         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
