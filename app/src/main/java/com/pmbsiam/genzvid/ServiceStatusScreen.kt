@@ -66,8 +66,8 @@ internal fun ServiceStatusScreen(modifier:Modifier=Modifier) {
                 results=listOf(
                     probe("GEN Z VID website","https://gen-z-vid-supabase.mirpurentertainmentn.chatgpt.site/"),
                     probe("Supabase Auth","https://qudvzcpdxxsmazcultpg.supabase.co/auth/v1/health"),
-                    probe("Video & voice gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/health"),
-                    probe("Cloud media storage","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/cloudinary-health"),
+                    probe("Legacy Zego media gateway (optional)","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/health"),
+                    probe("Cloudinary processing (optional)","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-media/cloudinary-health"),
                     probe("Telegram upload gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-upload/health"),
                     probe("Agora live gateway","https://qudvzcpdxxsmazcultpg.supabase.co/functions/v1/gen-agora/health")
                 )
@@ -106,7 +106,7 @@ internal fun ServiceStatusScreen(modifier:Modifier=Modifier) {
             }
             if(error.isNotBlank()) item { Text(error,color=Color(0xFFFF9BAF),fontSize=12.sp) }
             if(checkedAt.isNotBlank()) item { Text("Last checked · $checkedAt",color=Color(0xFF9AA4B5),fontSize=11.sp) }
-            item { Text("A configured status confirms the provider endpoint reports ready. It does not verify a real media publish, playback, call or live ingest from this device.",color=Color(0xFF9AA4B5),fontSize=11.sp) }
+            item { Text("Agora RTC is the active native calls/live transport. Legacy Zego and Cloudinary probes are optional; HTTP health does not verify an actual device-to-device media session.",color=Color(0xFF9AA4B5),fontSize=11.sp) }
         }
     }
 }
