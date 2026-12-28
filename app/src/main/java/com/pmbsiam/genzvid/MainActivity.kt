@@ -608,6 +608,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     store=store,
                     modifier=Modifier.padding(padding)
                 )
+                page=="Service status" -> ServiceStatusScreen(Modifier.padding(padding))
                 page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
