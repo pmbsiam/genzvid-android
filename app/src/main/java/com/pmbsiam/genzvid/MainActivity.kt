@@ -291,6 +291,34 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return ChannelProfile(id,data.optString("name","GEN Z VID channel"),data.optString("handle"),
             data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner")))
     }
+
+    suspend fun ownedChannels():List<ChannelProfile> {
+        ensureToken()
+        val uid=userId ?: throw IllegalStateException("Sign in to switch channels.")
+        val rows=genQuery("channels",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","owner_uid").put("op","==").put("value",uid))
+            .put(JSONObject().put("kind","limit").put("value",100)))
+        return (0 until rows.length()).mapNotNull { index ->
+            val row=rows.optJSONObject(index) ?: return@mapNotNull null
+            val id=row.optString("path").substringAfterLast("/")
+            val data=row.optJSONObject("data") ?: genGet("channels/$id") ?: return@mapNotNull null
+            if(id.isBlank()) return@mapNotNull null
+            ChannelProfile(id,data.optString("name","GEN Z VID channel"),data.optString("handle"),
+                data.optString("description"),assetUrl(data.opt("logo")),assetUrl(data.opt("banner")))
+        }
+    }
+
+    suspend fun switchActiveChannel(channelId:String) {
+        ensureToken()
+        require(channelId.isNotBlank()) { "Choose a channel." }
+        val uid=userId ?: throw IllegalStateException("Sign in to switch channels.")
+        val owned=ownedChannels()
+        require(owned.any { it.id==channelId }) { "This channel does not belong to the signed-in account." }
+        val operation=JSONObject().put("path","users/$uid").put("op","set")
+            .put("data",JSONObject().put("active_channel",channelId))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
     suspend fun channelFeed(channelId:String,mode:String):List<PostItem> {
         ensureToken()
         if(channelId.isBlank()) return emptyList()
