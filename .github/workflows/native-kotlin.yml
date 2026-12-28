@@ -1,14 +1,16 @@
-name: Build GEN Z VID Native Kotlin APK
+name: GEN Z VID Native Android Quality Gate
 on:
   workflow_dispatch:
   push:
     branches:
       - native-kotlin-rebuild
+      - full-native-implementation
     paths:
       - 'app/**'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/native-kotlin.yml'
+      - 'scripts/**'
 concurrency:
   group: genzvid-native-kotlin-${{ github.ref }}
   cancel-in-progress: true
@@ -47,16 +49,12 @@ jobs:
           mkdir -p app/src/main/res/drawable-nodpi
           base64 --decode assets/android-v6/play-store-icon.png.base64 > app/src/main/res/drawable-nodpi/ic_genzvid_logo.png
           test -s app/src/main/res/drawable-nodpi/ic_genzvid_logo.png
-      - name: Build native debug APK
+      - name: Audit complete 929-feature inventory structure
+        run: python3 scripts/audit_android_scope.py
+      - name: Compile native Android application
         run: gradle --no-daemon assembleDebug
-      - name: Verify APK
+      - name: Verify APK build output (not published)
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 5
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: GEN-Z-VID-Android-v2.3.6
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
+          echo "Build verification only. This workflow does not publish or submit an APK."
