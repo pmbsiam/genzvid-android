@@ -622,7 +622,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
         require(name.trim().length in 1..100) { "Playlist name must be 1–100 characters." }
         require(description.length<=1000) { "Playlist description is too long." }
-        require(visibility in setOf("public","unlisted","followers","private")) { "Invalid playlist privacy." }
+        require(visibility in setOf("public","followers","private")) { "Invalid playlist privacy." }
         val id=java.util.UUID.randomUUID().toString().replace("-","")
         val data=JSONObject().put("channel_id",channel.id).put("owner_uid",userId)
             .put("kind","playlist").put("name",name.trim()).put("description",description.trim())
@@ -635,7 +635,7 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
     suspend fun updatePlaylistPrivacy(playlistId:String,visibility:String) {
         ensureToken()
         require(playlistId.matches(Regex("^[A-Za-z0-9_-]{8,100}$"))) { "Invalid playlist ID." }
-        require(visibility in setOf("public","unlisted","followers","private")) { "Invalid playlist privacy." }
+        require(visibility in setOf("public","followers","private")) { "Invalid playlist privacy." }
         val current=genGet("collections/$playlistId") ?: throw IllegalArgumentException("Playlist not found.")
         require(current.optString("kind")=="playlist" && current.optString("channel_id")==activeChannel()) {
             "You can only edit playlists owned by your active channel."
