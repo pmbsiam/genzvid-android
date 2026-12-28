@@ -708,12 +708,12 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 val counts=countriesByContent.getOrPut(contentId) { mutableMapOf() }
                 counts[country]=(counts[country] ?: 0)+1
             }
-            val region=data.optString("region").trim().takeIf { it.isNotBlank() && it.length<=80 }
+            val region=data.optString("region").trim().takeIf { it.isNotBlank() && it.length<=80 && !it.equals("unknown",true) }
             if(region!=null) {
                 val counts=regionsByContent.getOrPut(contentId) { mutableMapOf() }
                 counts[region]=(counts[region] ?: 0)+1
             }
-            val continent=data.optString("continent").trim().takeIf { it.isNotBlank() && it.length<=10 }
+            val continent=data.optString("continent").trim().takeIf { it.isNotBlank() && it.length<=10 && !it.equals("unknown",true) }
             if(continent!=null) {
                 val counts=continentsByContent.getOrPut(contentId) { mutableMapOf() }
                 counts[continent]=(counts[continent] ?: 0)+1
