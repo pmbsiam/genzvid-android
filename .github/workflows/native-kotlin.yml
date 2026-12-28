@@ -13,7 +13,7 @@ on:
       - '.github/workflows/native-kotlin.yml'
       - 'scripts/**'
 concurrency:
-  group: genzvid-native-kotlin-${{ github.ref }}
+  group: genzvid-native-kotlin-final
   cancel-in-progress: true
 permissions:
   contents: read
