@@ -54,8 +54,19 @@ jobs:
         run: python3 scripts/audit_android_scope.py
       - name: Compile native Android application
         run: gradle --no-daemon assembleDebug
-      - name: Verify APK build output (not published)
+      - name: Verify APK build output
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 5
-          echo "Build verification only. This workflow does not publish or submit an APK."
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
+          mkdir -p dist
+          cp "$APK" "dist/GEN-Z-VID-Android-v2.3.7.apk"
+          sha256sum "dist/GEN-Z-VID-Android-v2.3.7.apk"
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GEN-Z-VID-Android-v2.3.7
+          path: dist/GEN-Z-VID-Android-v2.3.7.apk
+          if-no-files-found: error
+          retention-days: 14
