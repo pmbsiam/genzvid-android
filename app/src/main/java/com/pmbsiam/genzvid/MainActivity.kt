@@ -746,6 +746,19 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                         catch(e:Exception) { status=e.message ?: "Channel switched, but data refresh failed" }
                     }
                     page="Home"
+                },{ accountEmail ->
+                    email=accountEmail
+                    loggedIn=true
+                    selectedChat=null
+                    scope.launch {
+                        try {
+                            channelProfile=store.myChannelProfile()
+                            channelPosts=channelProfile?.let { store.channelFeed(it.id,"home") }.orEmpty()
+                            chats=store.threads()
+                            status="Signed in as ${accountEmail}"
+                        } catch(e:Exception) { status=e.message ?: "Account switched, data refresh failed" }
+                    }
+                    page="Home"
                 },Modifier.padding(padding))
                 page=="Live" -> CallLiveStudioScreen(store,Modifier.padding(padding))
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
