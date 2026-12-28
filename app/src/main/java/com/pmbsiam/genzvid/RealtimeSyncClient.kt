@@ -70,7 +70,8 @@ internal class RealtimeSyncClient(
                     heartbeatJob=scope.launch {
                         while(isActive && active) {
                             delay(25_000)
-                            val ref=refCounter++.toString()
+                            val ref=refCounter.toString()
+                            refCounter+=1
                             socket?.send(JSONObject().put("topic","phoenix").put("event","heartbeat")
                                 .put("payload",JSONObject()).put("ref",ref).toString())
                         }
@@ -128,7 +129,7 @@ internal class RealtimeSyncClient(
     private fun scheduleReconnect() {
         if(!active || reconnectJob?.isActive==true) return
         reconnectJob=scope.launch {
-            val wait=(1000L shl reconnectAttempt.coerceAtMost(5)).coerceAtMost(30_000L)
+            val wait= (1000L*(1L shl reconnectAttempt.coerceAtMost(5))).coerceAtMost(30_000L)
             reconnectAttempt=(reconnectAttempt+1).coerceAtMost(6)
             delay(wait)
             reconnectJob=null
