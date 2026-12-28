@@ -543,6 +543,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var selectedPost by remember { mutableStateOf<PostItem?>(null) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
+    var otherTyping by remember { mutableStateOf(false) }
     var cameraDenied by remember { mutableStateOf(false) }
     var pendingCameraAction by remember { mutableStateOf("camera") }
     var showMenu by remember { mutableStateOf(false) }
@@ -551,6 +552,16 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var privacyMode by remember { mutableStateOf("Everyone") }
     var settingsDetail by remember { mutableStateOf("") }
     var notices by remember { mutableStateOf<List<NoticeItem>>(emptyList()) }
+
+    LaunchedEffect(page,selectedChat?.id) {
+        val threadId=selectedChat?.id
+        if(page=="Inbox" && threadId!=null) {
+            while(true) {
+                otherTyping=runCatching { store.otherParticipantTyping(threadId) }.getOrDefault(false)
+                kotlinx.coroutines.delay(1800)
+            }
+        } else otherTyping=false
+    }
 
     val cameraLauncher= rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) page="Camera" else { cameraDenied=true; status="Camera permission is needed to record videos or take photos. You can enable it in Android Settings." }
@@ -642,8 +653,11 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     section,{section=it},posts,{ post -> selectedPost=post; page="Player" },{ status="This item has no playable video URL yet." },Modifier.padding(padding))
                 page=="Player" && selectedPost!=null -> VideoPlayerScreen(selectedPost!!,{ selectedPost=null; page="Home" },Modifier.padding(padding))
                 page=="Inbox" && selectedChat!=null -> ChatScreen(selectedChat!!,messages,draft,{draft=it},status,
-                    { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
-                    { selectedChat=null;page="Inbox" },Modifier.padding(padding))
+                    { val txt=draft.trim(); if(txt.isNotEmpty()) scope.launch { try{store.sendMessage(selectedChat!!.id,txt);store.updateTyping(selectedChat!!.id,false);draft="";messages=store.messages(selectedChat!!.id)}catch(e:Exception){status=e.message.orEmpty()} } },
+                    { selectedChat=null;page="Inbox" },
+                    otherTyping,
+                    { value -> val threadId=selectedChat!!.id; scope.launch { kotlinx.coroutines.delay(350); runCatching { store.updateTyping(threadId,value.isNotBlank()) } } },
+                    Modifier.padding(padding))
                 page=="Inbox" -> InboxScreen(chats,status,{ selectedChat=it },Modifier.padding(padding))
                 page=="Camera" -> CameraScreen(cameraDenied,status,
                     { pendingCameraAction="Video"; micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
