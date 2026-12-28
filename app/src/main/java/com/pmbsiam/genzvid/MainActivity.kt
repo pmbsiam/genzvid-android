@@ -79,6 +79,7 @@ internal data class SupportTicket(val id:String,val category:String,val subject:
 internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
 internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long,val audienceCountries:List<Pair<String,Int>>)
 internal data class CloseFriendEntry(val channel:ChannelProfile,val selected:Boolean)
+internal data class PlaylistCollection(val id:String,val name:String,val description:String,val visibility:String,val itemCount:Int)
 
 internal class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
@@ -599,6 +600,52 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
+    suspend fun myPlaylists():List<PlaylistCollection> {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        val rows=genQuery("collections",JSONArray()
+            .put(JSONObject().put("kind","where").put("field","channel_id").put("op","==").put("value",channel.id))
+            .put(JSONObject().put("kind","limit").put("value",100)))
+        return (0 until rows.length()).mapNotNull { index ->
+            val row=rows.optJSONObject(index) ?: return@mapNotNull null
+            val data=row.optJSONObject("data") ?: return@mapNotNull null
+            if(data.optString("kind")!="playlist") return@mapNotNull null
+            val id=row.optString("path").substringAfterLast("/")
+            if(id.isBlank()) return@mapNotNull null
+            PlaylistCollection(id,data.optString("name","Untitled playlist"),data.optString("description"),
+                data.optString("visibility","public"),data.optJSONArray("items")?.length() ?: 0)
+        }.sortedBy { it.name.lowercase() }
+    }
+
+    suspend fun createPlaylist(name:String,description:String,visibility:String) {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        require(name.trim().length in 1..100) { "Playlist name must be 1–100 characters." }
+        require(description.length<=1000) { "Playlist description is too long." }
+        require(visibility in setOf("public","unlisted","followers","private")) { "Invalid playlist privacy." }
+        val id=java.util.UUID.randomUUID().toString().replace("-","")
+        val data=JSONObject().put("channel_id",channel.id).put("owner_uid",userId)
+            .put("kind","playlist").put("name",name.trim()).put("description",description.trim())
+            .put("visibility",visibility).put("items",JSONArray())
+        val operation=JSONObject().put("path","collections/$id").put("op","set").put("data",data)
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
+
+    suspend fun updatePlaylistPrivacy(playlistId:String,visibility:String) {
+        ensureToken()
+        require(playlistId.matches(Regex("^[A-Za-z0-9_-]{8,100}$"))) { "Invalid playlist ID." }
+        require(visibility in setOf("public","unlisted","followers","private")) { "Invalid playlist privacy." }
+        val current=genGet("collections/$playlistId") ?: throw IllegalArgumentException("Playlist not found.")
+        require(current.optString("kind")=="playlist" && current.optString("channel_id")==activeChannel()) {
+            "You can only edit playlists owned by your active channel."
+        }
+        val operation=JSONObject().put("path","collections/$playlistId").put("op","merge")
+            .put("data",JSONObject().put("visibility",visibility))
+        request("POST","/rest/v1/rpc/gen_commit",JSONObject()
+            .put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+    }
+
     suspend fun closeFriendCandidates():List<CloseFriendEntry> {
         ensureToken()
         val owner=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
