@@ -1063,8 +1063,17 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
     val systemDensity=LocalDensity.current
-    val savedTextScale=context.getSharedPreferences("genzvid_settings",android.content.Context.MODE_PRIVATE).getString("text_size","Default")
-    val accessibleFontScale=when(savedTextScale) { "Large" -> 1.15f; "Extra large" -> 1.30f; else -> systemDensity.fontScale }
+    val settingsPrefs=remember(context) { context.getSharedPreferences("genzvid_settings",android.content.Context.MODE_PRIVATE) }
+    var textSize by remember { mutableStateOf(settingsPrefs.getString("text_size","Default") ?: "Default") }
+    var accessibilityOptions by remember {
+        mutableStateOf(NativeAccessibilityOptions(
+            highContrast=settingsPrefs.getBoolean("high_contrast",false),
+            reduceMotion=settingsPrefs.getBoolean("reduce_motion",false),
+            underlineLinks=settingsPrefs.getBoolean("underline_links",true),
+            screenReaderAnnouncements=settingsPrefs.getBoolean("screen_reader_announcements",true)
+        ))
+    }
+    val accessibleFontScale=when(textSize) { "Large" -> 1.15f; "Extra large" -> 1.30f; else -> systemDensity.fontScale }
     var page by remember { mutableStateOf("Home") }
     var section by remember { mutableStateOf("For you") }
     var channelMode by remember { mutableStateOf("home") }
@@ -1240,6 +1249,20 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Resumable upload" -> ResumableUploadScreen(store,Modifier.padding(padding))
                 page=="Moderation" -> ModerationScreen(store,Modifier.padding(padding))
                 page=="Group invite links" -> GroupInviteLinksScreen(store,Modifier.padding(padding),pendingInviteToken)
+                page=="Accessibility" -> AccessibilitySettingsScreen(
+                    textSize=textSize,
+                    onTextSize={value->textSize=value;settingsPrefs.edit().putString("text_size",value).apply()},
+                    options=accessibilityOptions,
+                    onOptions={value->
+                        accessibilityOptions=value
+                        settingsPrefs.edit().putBoolean("high_contrast",value.highContrast)
+                            .putBoolean("reduce_motion",value.reduceMotion)
+                            .putBoolean("underline_links",value.underlineLinks)
+                            .putBoolean("screen_reader_announcements",value.screenReaderAnnouncements).apply()
+                    },
+                    onSkipToContent={page="Home"},
+                    modifier=Modifier.padding(padding)
+                )
                 page=="Create community post" -> CreateCommunityPostScreen(store,Modifier.padding(padding))
                 page=="Creator assistant" -> CreatorAssistantScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
