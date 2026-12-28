@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -390,14 +392,14 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
             }
             if(video && !isAudience) {
                 Text("Your camera",color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
-                AndroidView(factory={ctx -> SurfaceView(ctx).also { controller.setupLocalVideo(it) }},modifier=Modifier.fillMaxWidth().height(210.dp))
+                AndroidView(factory={ctx -> SurfaceView(ctx).also { controller.setupLocalVideo(it) }},modifier=Modifier.fillMaxWidth().height(210.dp).semantics { contentDescription="Local camera preview" })
             }
             if(remoteUids.isNotEmpty()) {
                 Text("Participants · ${remoteUids.size}",color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     remoteUids.forEach { uid ->
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            AndroidView(factory={ctx -> SurfaceView(ctx).also { controller.setupRemoteVideo(uid,it) }},modifier=Modifier.fillMaxWidth().height(170.dp))
+                            AndroidView(factory={ctx -> SurfaceView(ctx).also { controller.setupRemoteVideo(uid,it) }},modifier=Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription="Remote participant video for UID $uid" })
                             Text("Participant $uid",color=Color(0xFF9AA4B5),fontSize=10.sp)
                         }
                     }
