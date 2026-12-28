@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier) {
+internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier) {
     val context=LocalContext.current
     val scope= rememberCoroutineScope()
     var profile by remember { mutableStateOf<ChannelProfile?>(null) }
