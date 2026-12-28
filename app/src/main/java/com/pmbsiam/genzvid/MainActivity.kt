@@ -656,6 +656,63 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         return JSONArray(request("POST","/functions/v1/gen-agora/rooms/groups",args,true))
     }
 
+    suspend fun beginResumableUpload(name:String,mime:String,bytes:Long,fingerprint:String):JSONObject {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        require(bytes in 1..2147483648L) { "File must be between 1 byte and 2 GB." }
+        require(fingerprint.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid file fingerprint." }
+        val body=JSONObject().put("name",name.take(120)).put("mime",mime).put("bytes",bytes).put("fingerprint",fingerprint)
+        return JSONObject(request("POST","/functions/v1/gen-upload/begin?channel=\${Uri.encode(channel.id)}",body,true))
+    }
+
+    suspend fun resumableUploadStatus(id:String):JSONObject {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        require(id.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid upload ID." }
+        return JSONObject(request("POST","/functions/v1/gen-upload/status?channel=\${Uri.encode(channel.id)}",JSONObject().put("id",id),true))
+    }
+
+    suspend fun uploadResumablePart(id:String,index:Int,sha256:String,bytes:ByteArray):JSONObject = withContext(Dispatchers.IO) {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        require(id.matches(Regex("^[0-9a-fA-F-]{36}$")) && index in 0..107 && sha256.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid upload part." }
+        val path="/functions/v1/gen-upload/chunk?channel=\${Uri.encode(channel.id)}&id=\${Uri.encode(id)}&index=$index&sha256=$sha256"
+        val request=Request.Builder().url("$SB_URL$path").header("apikey",SB_KEY)
+            .header("Authorization","Bearer \${access ?: throw IllegalStateException("Sign in again.")}")
+            .header("Origin","https://gen-z-vid-supabase.mirpurentertainmentn.chatgpt.site")
+            .header("Accept","application/json")
+            .post(bytes.toRequestBody("application/octet-stream".toMediaType())).build()
+        http.newCall(request).execute().use { response ->
+            val raw=response.body?.string().orEmpty()
+            if(!response.isSuccessful) throw IllegalStateException(runCatching { JSONObject(raw).optString("error") }.getOrDefault("Upload part failed (\${response.code})."))
+            JSONObject(raw)
+        }
+    }
+
+    suspend fun finalizeResumableUpload(id:String):JSONObject {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select your channel first.")
+        return JSONObject(request("POST","/functions/v1/gen-upload/finalize?channel=\${Uri.encode(channel.id)}",JSONObject().put("id",id),true))
+    }
+
+    fun saveResumableUploadState(id:String,fingerprint:String,name:String,mime:String,bytes:Long) {
+        prefs.edit().putString("resume_upload_id",id).putString("resume_upload_fingerprint",fingerprint)
+            .putString("resume_upload_name",name).putString("resume_upload_mime",mime)
+            .putLong("resume_upload_bytes",bytes).apply()
+    }
+
+    fun resumableUploadState():JSONObject = JSONObject()
+        .put("id",prefs.getString("resume_upload_id","").orEmpty())
+        .put("fingerprint",prefs.getString("resume_upload_fingerprint","").orEmpty())
+        .put("name",prefs.getString("resume_upload_name","").orEmpty())
+        .put("mime",prefs.getString("resume_upload_mime","").orEmpty())
+        .put("bytes",prefs.getLong("resume_upload_bytes",0L))
+
+    fun clearResumableUploadState() {
+        prefs.edit().remove("resume_upload_id").remove("resume_upload_fingerprint")
+            .remove("resume_upload_name").remove("resume_upload_mime").remove("resume_upload_bytes").apply()
+    }
+
     suspend fun rtcStreamKey(action:String,id:String):JSONObject {
         require(action in setOf("create","revoke")) { "Unsupported stream-key action." }
         val args=rtcArgs().put("id",id)
