@@ -67,6 +67,7 @@ fun SettingsCenterScreen(
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    store: SupabaseStore,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -122,6 +123,7 @@ fun SettingsCenterScreen(
             }
             detail.startsWith("legal:") -> LegalInfoScreen(detail.removePrefix("legal:"))
             detail == "API connections" -> ApiConnectionsScreen(Modifier.weight(1f))
+            detail == "Support center" -> SupportCenterScreen(store, { onOpenDetail("") }, Modifier.weight(1f))
             detail == "Notifications" -> LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { SettingsIntro("Notification preferences","Choose which alerts this device is allowed to show. Server push delivery still depends on the website notification service being connected.") }
                 item { SettingsSwitch("Messages","New direct messages","push_messages",switches,::update) }
@@ -167,9 +169,20 @@ fun SettingsCenterScreen(
                         item { SettingsChoice("Text size",listOf("Default","Large","Extra large"),prefs.getString("text_size","Default") ?: "Default") { prefs.edit().putString("text_size",it).apply() } }
                     }
                     "Language" -> item { SettingsChoice("App language",listOf("System default","English","বাংলা"),prefs.getString("language","System default") ?: "System default") { prefs.edit().putString("language",it).apply() } }
-                    "Help center" -> item { Text("Read the in-app How to use GEN Z VID guide from Legal & Information at the bottom of Settings.",color=Color.White) }
-                    "Safety & reporting" -> item { Text("Follow the Community Guidelines. Use the website's report/support service for submitting and tracking account-level reports.",color=Color.White) }
-                    "Send feedback" -> item { Text("Feedback submission needs the support API. You can review the in-app About and How to use pages for app information.",color=Color.White) }
+                    "Help center" -> {
+                        item { Text("Browse the in-app user guide and contact support without leaving GEN Z VID.",color=Color.White) }
+                        item { Button(onClick={onOpenDetail("legal:how-to-use")},modifier=Modifier.fillMaxWidth()) { Text("Read how to use GEN Z VID") } }
+                        item { OutlinedButton(onClick={onOpenDetail("Support center")},modifier=Modifier.fillMaxWidth()) { Text("Open Support Center") } }
+                    }
+                    "Safety & reporting" -> {
+                        item { Text("Review the platform rules or send a private safety report to the support team.",color=Color.White) }
+                        item { Button(onClick={onOpenDetail("legal:community-guidelines")},modifier=Modifier.fillMaxWidth()) { Text("Community Guidelines") } }
+                        item { OutlinedButton(onClick={onOpenDetail("Support center")},modifier=Modifier.fillMaxWidth()) { Text("Submit a safety request") } }
+                    }
+                    "Send feedback" -> {
+                        item { Text("Send product feedback, report a bug or request a feature. Your request is saved privately to your account.",color=Color.White) }
+                        item { Button(onClick={onOpenDetail("Support center")},modifier=Modifier.fillMaxWidth()) { Text("Open feedback and support form") } }
+                    }
                     "Account & security" -> item { Text("Your GEN Z VID account uses the shared Supabase session. Password recovery, session management and account deletion require the account service.",color=Color.White) }
                     "Your channel" -> item { Text("Open the Channel tab to view your channel. Creator management tools will be connected in a later native implementation phase.",color=Color.White) }
                     "Connected services" -> {
