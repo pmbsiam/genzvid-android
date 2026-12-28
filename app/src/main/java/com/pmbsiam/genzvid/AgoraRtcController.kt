@@ -42,10 +42,12 @@ internal class AgoraRtcController(
                 onStatus("Connected to $channel · UID $uid")
             }
             override fun onUserJoined(uid:Int,elapsed:Int) {
-                onRemoteUsers(currentRemoteUsers()+uid)
+                remoteUsers=remoteUsers+uid
+                onRemoteUsers(remoteUsers)
             }
             override fun onUserOffline(uid:Int,reason:Int) {
-                onRemoteUsers(currentRemoteUsers()-uid)
+                remoteUsers=remoteUsers-uid
+                onRemoteUsers(remoteUsers)
             }
             override fun onConnectionStateChanged(state:Int,reason:Int) {
                 val text=when(state) {
@@ -98,13 +100,6 @@ internal class AgoraRtcController(
     }
 
     private var remoteUsers:Set<Int> = emptySet()
-    private fun currentRemoteUsers():Set<Int> = remoteUsers
-
-    fun setRemoteUsers(values:Set<Int>) {
-        remoteUsers=values
-        onRemoteUsers(values)
-    }
-
     fun setupLocalVideo(view:SurfaceView) {
         engine?.setupLocalVideo(VideoCanvas(view,VideoCanvas.RENDER_MODE_HIDDEN,0))
     }
