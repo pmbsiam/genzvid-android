@@ -1390,7 +1390,7 @@ private fun HomeScreen(logged:Boolean,email:String,onEmail:(String)->Unit,passwo
                 }
             }
         }
-        if(status.isNotBlank()) item { Text(status,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite },color=Color(0xFFFFB7C5),fontSize=12.sp) }
+        if(status.isNotBlank()) item { Text(status,modifier=accessibilityLiveRegionModifier(),color=Color(0xFFFFB7C5),fontSize=12.sp) }
         item {
             val filters=listOf("For you","Status","Videos","Shorts","Audio","Images","Community","Text","Playlists","Podcasts","Shows","Courses","Members only","Broadcast series","Other","Music","Entertainment","Education","News","Gaming","Sports","Technology","Travel","Lifestyle","Comedy","Film","Science","How-to","People & blogs")
             LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -1515,7 +1515,7 @@ private fun InboxScreen(chats:List<ThreadItem>,status:String,onOpen:(ThreadItem)
         Column(Modifier.padding(horizontal=18.dp,vertical=12.dp)) {
             Text("Chats",fontSize=27.sp,fontWeight=FontWeight.Black)
             Text("Your messages",color=Muted)
-            if(status.isNotBlank()) Text(status,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite },color=Color(0xFFFFB7C5),fontSize=11.sp)
+            if(status.isNotBlank()) Text(status,modifier=accessibilityLiveRegionModifier(),color=Color(0xFFFFB7C5),fontSize=11.sp)
         }
         if(chats.isEmpty()) EmptyCard("No conversations yet","Your GEN Z VID chats will appear here when you start or receive a message.")
         LazyColumn(contentPadding=PaddingValues(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -1552,7 +1552,7 @@ private fun ChatScreen(chat:ThreadItem,messages:List<ChatMessage>,draft:String,o
             }
         }
         if(typing) Text("${chat.title} is typing…",color=Accent,fontSize=11.sp,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))
-        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        if(status.isNotBlank()) Text(status,color=Color(0xFFFFB7C5),fontSize=10.sp,modifier=Modifier.padding(horizontal=12.dp).then(accessibilityLiveRegionModifier()))
         Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
             OutlinedTextField(draft,{ value -> onDraft(value); onTyping(value) },modifier=Modifier.weight(1f),placeholder={Text("Message")},maxLines=4)
             IconButton(onClick=onSend){Icon(Icons.Filled.Send,null,tint=Accent)}
