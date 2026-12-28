@@ -61,12 +61,12 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
           mkdir -p dist
-          cp "$APK" "dist/GEN-Z-VID-Android-v2.4.0.apk"
-          sha256sum "dist/GEN-Z-VID-Android-v2.4.0.apk"
+          cp "$APK" "dist/GEN-Z-VID-Android-v2.5.0.apk"
+          sha256sum "dist/GEN-Z-VID-Android-v2.5.0.apk"
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: GEN-Z-VID-Android-v2.4.0
-          path: dist/GEN-Z-VID-Android-v2.4.0.apk
+          name: GEN-Z-VID-Android-v2.5.0
+          path: dist/GEN-Z-VID-Android-v2.5.0.apk
           if-no-files-found: error
           retention-days: 14
