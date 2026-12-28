@@ -1,6 +1,7 @@
 package com.pmbsiam.genzvid
 
 import android.content.Context
+import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,7 @@ internal class AgoraRtcController(
     private var roomMode:String="live_video"
     private var isPublisher=true
     private var cameraEnabled=true
+    private var micEnabled=true
     private var screenSharing=false
     private var currentChannel:String=""
     private var currentUid:Int=0
@@ -55,6 +57,9 @@ internal class AgoraRtcController(
             override fun onUserOffline(uid:Int,reason:Int) {
                 remoteUsers=remoteUsers-uid
                 postUsers(remoteUsers)
+            }
+            override fun onPermissionError(permission:Int) {
+                postStatus(if(permission==2) "Android screen-capture permission is required." else "Agora device permission error: $permission")
             }
             override fun onConnectionStateChanged(state:Int,reason:Int) {
                 postConnection(state)
@@ -119,6 +124,7 @@ internal class AgoraRtcController(
     }
 
     fun muteMicrophone(muted:Boolean) {
+        micEnabled=!muted
         engine?.muteLocalAudioStream(muted)
     }
 
@@ -135,10 +141,11 @@ internal class AgoraRtcController(
         if(token.isNotBlank()) engine?.renewToken(token)
     }
 
-    fun startScreenShare():String {
+    fun startScreenShare(projection:MediaProjection?):String {
         val rtc=engine ?: return "Join a room before sharing your screen."
         if(!isPublisher) return "Only hosts and approved speakers can share their screen."
         if(!roomMode.endsWith("_video")) return "Screen sharing requires a video room."
+        if(projection==null) return "Android did not return screen-capture permission."
         return try {
             val params=ScreenCaptureParameters().apply {
                 captureVideo=true
@@ -148,20 +155,32 @@ internal class AgoraRtcController(
                 videoCaptureParameters.framerate=15
             }
             rtc.setScreenCaptureScenario(Constants.SCREEN_SCENARIO_DOCUMENT)
-            val result=rtc.startScreenCapture(params)
-            if(result!=0) "Screen capture could not start (code $result)."
+            val captureResult=rtc.startScreenCapture(params)
+            if(captureResult!=0) "Screen capture could not start (code $captureResult)."
             else {
-                screenSharing=true
-                rtc.updateChannelMediaOptions(ChannelMediaOptions().apply {
-                    clientRoleType=Constants.CLIENT_ROLE_BROADCASTER
-                    publishMicrophoneTrack=true
-                    publishCameraTrack=false
-                    publishScreenCaptureVideo=true
-                    publishScreenCaptureAudio=false
-                    autoSubscribeAudio=true
-                    autoSubscribeVideo=true
-                })
-                "Screen sharing started. Android may show a system capture confirmation."
+                val projectionResult=rtc.setExternalMediaProjection(projection)
+                if(projectionResult!=0) {
+                    rtc.stopScreenCapture()
+                    "Android media projection could not attach (code $projectionResult)."
+                } else {
+                    val publishResult=rtc.updateChannelMediaOptions(ChannelMediaOptions().apply {
+                        clientRoleType=Constants.CLIENT_ROLE_BROADCASTER
+                        enableAudioRecordingOrPlayout=true
+                        publishMicrophoneTrack=micEnabled
+                        publishCameraTrack=false
+                        publishScreenCaptureVideo=true
+                        publishScreenCaptureAudio=false
+                        autoSubscribeAudio=true
+                        autoSubscribeVideo=true
+                    })
+                    if(publishResult!=0) {
+                        rtc.stopScreenCapture()
+                        "Screen sharing publish setup failed (code $publishResult)."
+                    } else {
+                        screenSharing=true
+                        "Screen sharing started. Android's foreground notification remains visible while sharing."
+                    }
+                }
             }
         } catch(e:Exception) { e.message ?: "Screen sharing could not start." }
     }
@@ -173,7 +192,8 @@ internal class AgoraRtcController(
             screenSharing=false
             rtc.updateChannelMediaOptions(ChannelMediaOptions().apply {
                 clientRoleType=Constants.CLIENT_ROLE_BROADCASTER
-                publishMicrophoneTrack=true
+                enableAudioRecordingOrPlayout=true
+                publishMicrophoneTrack=micEnabled
                 publishCameraTrack=cameraEnabled && roomMode.endsWith("_video")
                 publishScreenCaptureVideo=false
                 publishScreenCaptureAudio=false
