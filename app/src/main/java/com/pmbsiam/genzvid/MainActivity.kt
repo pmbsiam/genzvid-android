@@ -224,44 +224,44 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
             visibility=data.optString("visibility","public")
         )
     }
-    suspend fun feed(section:String):List<PostItem> {
-        ensureToken()
-        val mapped=mutableListOf<PostItem>()
-        // Primary path used by the website's paginated public feed.
-        val primary=runCatching {
-            val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
-                JSONObject().put("after_id","").put("page_size",36).put("kind_hint","all"))
-            val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
-            for(index in 0 until items.length()) {
-                val row=items.optJSONObject(index) ?: continue
-                val data=row.optJSONObject("data") ?: continue
-                mapped.add(mapPost(row.optString("id"),data))
-            }
+    var offlineFeedUsed:Boolean = false
+        private set
+
+    private fun cachePublicFeed(items:List<PostItem>) {
+        val json=JSONArray()
+        items.asSequence().filter { it.visibility=="public" }.take(100).forEach { post ->
+            json.put(JSONObject()
+                .put("id",post.id).put("author",post.author).put("title",post.title)
+                .put("body",post.body).put("kind",post.kind).put("avatar",post.avatar)
+                .put("thumbnail_url",post.thumbnailUrl).put("media_url",post.mediaUrl)
+                .put("channel_id",post.channelId).put("duration_seconds",post.durationSeconds)
+                .put("media_type",post.mediaType).put("category",post.category)
+                .put("visibility","public"))
         }
-        // The website also has a compatibility path: catalog index -> content document.
-        // Keep that same fallback so older/legacy published posts are not hidden if the
-        // paginated RPC returns an empty page while the catalog still contains records.
-        if(mapped.isEmpty()) {
-            val catalog=genQuery("catalog",JSONArray().put(JSONObject().put("kind","limit").put("value",100)))
-            for(index in 0 until catalog.length()) {
-                val row=catalog.optJSONObject(index) ?: continue
-                val id=row.optString("path").substringAfterLast("/")
-                if(id.isBlank()) continue
-                val data=genGet("content/$id") ?: row.optJSONObject("data") ?: continue
-                val publishAt=timestampMillis(data.opt("publish_at"))
-                val expires=timestampMillis(data.opt("expires"))
-                val now=System.currentTimeMillis()
-                if(publishAt>0L && publishAt>now) continue
-                if(expires>0L && expires<=now) continue
-                mapped.add(mapPost(id,data))
-            }
+        prefs.edit().putString("public_feed_cache",json.toString())
+            .putLong("public_feed_cache_at",System.currentTimeMillis()).apply()
+    }
+
+    private fun cachedPublicFeed():List<PostItem> {
+        val raw=prefs.getString("public_feed_cache","[]") ?: "[]"
+        val json=runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+        return (0 until json.length()).mapNotNull { index ->
+            val row=json.optJSONObject(index) ?: return@mapNotNull null
+            val id=row.optString("id")
+            if(id.isBlank()) return@mapNotNull null
+            PostItem(id,row.optString("author"),row.optString("title"),row.optString("body"),
+                row.optString("kind"),row.optString("avatar"),row.optString("thumbnail_url"),
+                row.optString("media_url"),row.optString("channel_id"),row.optLong("duration_seconds"),
+                row.optString("media_type"),row.optString("category"),"public")
         }
-        if(primary.isFailure && mapped.isEmpty()) throw primary.exceptionOrNull()!!
-        return mapped.distinctBy { it.id }.filter { post ->
+    }
+
+    private fun filterFeedItems(items:List<PostItem>,section:String):List<PostItem> =
+        items.distinctBy { it.id }.filter { post ->
             val kind=post.kind.lowercase()
             val media=post.mediaType.lowercase()
             val category=post.category.lowercase()
-            val searchable="${post.title} ${post.body} ${post.kind} ${post.category}"
+            val searchable=post.title+" "+post.body+" "+post.kind+" "+post.category
             when(section.lowercase()) {
                 "for you","all","" -> true
                 "status" -> kind=="status"
@@ -295,6 +295,53 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 else -> true
             }
         }
+
+    suspend fun feed(section:String):List<PostItem> {
+        try { ensureToken() }
+        catch(e:Exception) {
+            val cached=filterFeedItems(cachedPublicFeed(),section)
+            if(cached.isNotEmpty()) { offlineFeedUsed=true; return cached }
+            throw e
+        }
+        val mapped=mutableListOf<PostItem>()
+        var fetchFailure:Exception?=null
+        runCatching {
+            val response=request("POST","/rest/v1/rpc/gen_public_feed_page",
+                JSONObject().put("after_id","").put("page_size",36).put("kind_hint","all"))
+            val items=JSONObject(response).optJSONArray("items") ?: JSONArray()
+            for(index in 0 until items.length()) {
+                val row=items.optJSONObject(index) ?: continue
+                val data=row.optJSONObject("data") ?: continue
+                mapped.add(mapPost(row.optString("id"),data))
+            }
+        }.onFailure { fetchFailure=it as? Exception ?: IllegalStateException("Feed request failed.") }
+
+        if(mapped.isEmpty()) {
+            runCatching {
+                val catalog=genQuery("catalog",JSONArray().put(JSONObject().put("kind","limit").put("value",100)))
+                for(index in 0 until catalog.length()) {
+                    val row=catalog.optJSONObject(index) ?: continue
+                    val id=row.optString("path").substringAfterLast("/")
+                    if(id.isBlank()) continue
+                    val data=genGet("content/$id") ?: row.optJSONObject("data") ?: continue
+                    val publishAt=timestampMillis(data.opt("publish_at"))
+                    val expires=timestampMillis(data.opt("expires"))
+                    val now=System.currentTimeMillis()
+                    if(publishAt>0L && publishAt>now) continue
+                    if(expires>0L && expires<=now) continue
+                    mapped.add(mapPost(id,data))
+                }
+            }.onFailure { if(fetchFailure==null) fetchFailure=it as? Exception ?: IllegalStateException("Catalog request failed.") }
+        }
+        if(mapped.isEmpty()) {
+            val cached=filterFeedItems(cachedPublicFeed(),section)
+            if(cached.isNotEmpty()) { offlineFeedUsed=true; return cached }
+            if(fetchFailure!=null) throw fetchFailure!!
+        }
+        val result=filterFeedItems(mapped,section)
+        if(result.any { it.visibility=="public" }) cachePublicFeed(result)
+        offlineFeedUsed=false
+        return result
     }
     private suspend fun genGet(path:String):JSONObject? {
         val result=request("POST","/rest/v1/rpc/gen_get",JSONObject().put("document_path",path))
