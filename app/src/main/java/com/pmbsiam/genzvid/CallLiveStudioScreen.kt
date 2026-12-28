@@ -61,6 +61,12 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     var streamKey by remember { mutableStateOf("") }
     var connectionState by remember { mutableIntStateOf(Constants.CONNECTION_STATE_DISCONNECTED) }
     val remoteUids= remember { mutableStateListOf<Int>() }
+    val controller= remember(context) {
+        AgoraRtcController(context,
+            onStatus={ value -> status=value },
+            onRemoteUsers={ values -> remoteUids.clear(); remoteUids.addAll(values) },
+            onConnectionState={ value -> connectionState=value })
+    }
     val projectionManager=remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
     val screenCaptureLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data=result.data
@@ -84,12 +90,6 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                 }
             }.onFailure { status=it.message ?: "Could not start screen sharing service." }
         } else status="Screen-capture permission was denied."
-    }
-    val controller= remember(context) {
-        AgoraRtcController(context,
-            onStatus={ value -> status=value },
-            onRemoteUsers={ values -> remoteUids.clear(); remoteUids.addAll(values) },
-            onConnectionState={ value -> connectionState=value })
     }
 
     fun jsonList(array:JSONArray):List<JSONObject> =
