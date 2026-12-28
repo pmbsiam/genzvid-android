@@ -738,14 +738,12 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                     },label={ Text(if(speed==1f) "1×" else "${speed}×",fontSize=10.sp) })
                 }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                EmailShareButton(post.title,post.body,post.mediaUrl,Modifier.weight(1f))
-                OutlinedButton(onClick={
-                    val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\\n\\n")
-                    val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
-                    context.startActivity(Intent.createChooser(send,"Share with"))
-                },modifier=Modifier.weight(1f)) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
-            }
+            EmailShareButton(post.title,post.body,post.mediaUrl)
+            OutlinedButton(onClick={
+                val shareText=listOf(post.title,post.body,post.mediaUrl).filter { it.isNotBlank() }.joinToString("\\n\\n")
+                val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
+                context.startActivity(Intent.createChooser(send,"Share with"))
+            },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
             SavePostButton(post,Modifier.fillMaxWidth())
         }
     }
