@@ -77,6 +77,7 @@ internal data class ChannelProfile(val id:String,val name:String,val handle:Stri
 data class NoticeItem(val id:String,val title:String,val subtitle:String,val kind:String,val created:Long=0L)
 internal data class SupportTicket(val id:String,val category:String,val subject:String,val body:String,val status:String,val createdAt:String)
 internal data class SupportReply(val id:String,val authorUid:String,val body:String,val createdAt:String)
+internal data class ViewerMetric(val post:PostItem,val uniqueViewers:Int,val plays:Long,val watchSeconds:Long)
 
 internal class SupabaseStore(private val activity: ComponentActivity) {
     private val prefs by lazy {
@@ -597,6 +598,33 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val payload=JSONObject().put("ticket_id",ticketId).put("author_uid",userId).put("body",body.trim())
         request("POST","/rest/v1/support_replies",payload,true,"return=minimal")
     }
+    suspend fun creatorUniqueViewerMetrics():List<ViewerMetric> {
+        ensureToken()
+        val channel=myChannelProfile() ?: throw IllegalStateException("Select a channel before opening analytics.")
+        val content=channelFeed(channel.id,"home")
+            .filter { it.kind.lowercase() in setOf("video","short","audio") }
+            .take(80)
+        return content.map { post ->
+            val views=runCatching {
+                genQuery("content/\${post.id}/views",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
+            }.getOrDefault(JSONArray())
+            val uniqueIds=mutableSetOf<String>()
+            for(index in 0 until views.length()) {
+                val row=views.optJSONObject(index) ?: continue
+                val data=row.optJSONObject("data") ?: continue
+                if(data.optBoolean("counted",true)) {
+                    val id=row.optString("path").substringAfterLast("/")
+                    if(id.isNotBlank()) uniqueIds.add(id)
+                }
+            }
+            val totals=runCatching {
+                genQuery("content/\${post.id}/watch_totals",JSONArray().put(JSONObject().put("kind","limit").put("value",1)))
+            }.getOrDefault(JSONArray())
+            val total=totals.optJSONObject(0)?.optJSONObject("data") ?: JSONObject()
+            ViewerMetric(post,uniqueIds.size,total.optLong("plays"),total.optLong("seconds"))
+        }.sortedByDescending { it.uniqueViewers }
+    }
+
     suspend fun accountLifecycleStatus():JSONObject {
         ensureToken()
         val uid=userId ?: throw IllegalStateException("Sign in to manage account status.")
