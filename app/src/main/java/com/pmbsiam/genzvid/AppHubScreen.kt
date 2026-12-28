@@ -47,6 +47,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Your channel","Your library","Open your selected channel","Channel"),
         HubTool("Switch account / channel","Your library","Switch between channels owned by your signed-in account","Account switcher"),
         HubTool("Collections","Your library","Playlists, shows, courses and podcasts","Collections"),
+        HubTool("Playlist privacy","Your library","Create playlists and control public, unlisted, followers or private access","Playlist privacy"),
         HubTool("Downloaded Videos","Your library","Videos stored on this device","Downloads"),
         HubTool("Saved videos & posts","Your library","Bookmark videos and posts for later on this device","Saved"),
         HubTool("Settings","Settings & help","Account, themes, device and accessibility","Settings"),
