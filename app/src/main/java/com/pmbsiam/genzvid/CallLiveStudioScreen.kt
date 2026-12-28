@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.view.SurfaceView
+import io.agora.rtc2.Constants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,11 +53,13 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     var status by remember { mutableStateOf("Loading channel and live rooms…") }
     var streamServer by remember { mutableStateOf("") }
     var streamKey by remember { mutableStateOf("") }
+    var connectionState by remember { mutableIntStateOf(Constants.CONNECTION_STATE_DISCONNECTED) }
     val remoteUids= remember { mutableStateListOf<Int>() }
     val controller= remember(context) {
         AgoraRtcController(context,
             onStatus={ value -> status=value },
-            onRemoteUsers={ values -> remoteUids.clear(); remoteUids.addAll(values) })
+            onRemoteUsers={ values -> remoteUids.clear(); remoteUids.addAll(values) },
+            onConnectionState={ value -> connectionState=value })
     }
 
     fun jsonList(array:JSONArray):List<JSONObject> =
@@ -128,10 +131,21 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     fun watchLive(id:String) {
         scope.launch {
             busy=true
+            var last:Exception?=null
             try {
-                val watched=store.rtcWatchRoom(id)
-                connect(watched,watched.optString("mode","live_video"),true,true)
-                status="Joined live broadcast as audience."
+                for(attempt in 0..2) {
+                    try {
+                        val watched=store.rtcWatchRoom(id)
+                        connect(watched,watched.optString("mode","live_video"),true,true)
+                        status="Joined live broadcast as audience."
+                        last=null
+                        break
+                    } catch(e:Exception) {
+                        last=e
+                        if(attempt<2) delay(1000L*(attempt+1))
+                    }
+                }
+                if(last!=null) throw last
             } catch(e:Exception) { status=e.message ?: "Live broadcast is unavailable." }
             finally { busy=false }
         }
@@ -207,6 +221,36 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                     controller.renewToken(token)
                     status="Secure RTC token renewed."
                 }.onFailure { status="RTC reconnect/token renewal issue: "+(it.message ?: "unknown error") }
+            }
+        }
+    }
+
+    LaunchedEffect(roomId,connectionState,isPublicWatcher) {
+        val trackedRoom=roomId
+        if(trackedRoom.isNotBlank() && connectionState==Constants.CONNECTION_STATE_RECONNECTING) {
+            delay(10_000)
+            if(roomId==trackedRoom && connectionState==Constants.CONNECTION_STATE_RECONNECTING) {
+                status="Reconnecting timed out at 10 seconds. Renewing RTC credentials…"
+                runCatching {
+                    val viewerId=credentials?.optInt("uid") ?: 0
+                    val renewed=if(isPublicWatcher) store.rtcWatchRoom(trackedRoom,viewerId.takeIf { it>0 })
+                        else store.rtcRoomAction("token",trackedRoom)
+                    val token=renewed.optJSONObject("credentials")?.optString("token").orEmpty()
+                    if(token.isBlank()) throw IllegalStateException("No renewed RTC token was returned.")
+                    controller.renewToken(token)
+                    status="New RTC token issued; allowing 5 seconds for recovery."
+                }.onFailure { status="RTC token renewal failed: "+(it.message ?: "unknown error") }
+                delay(5_000)
+                if(roomId==trackedRoom && connectionState==Constants.CONNECTION_STATE_RECONNECTING) {
+                    status="Media connection did not recover. Leaving the room safely."
+                    leaveRoom()
+                }
+            }
+        } else if(trackedRoom.isNotBlank() && connectionState==Constants.CONNECTION_STATE_FAILED) {
+            delay(1_000)
+            if(roomId==trackedRoom && connectionState==Constants.CONNECTION_STATE_FAILED) {
+                status="Media connection failed. Leaving the room safely."
+                leaveRoom()
             }
         }
     }
