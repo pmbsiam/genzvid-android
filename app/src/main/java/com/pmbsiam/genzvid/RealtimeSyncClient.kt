@@ -141,8 +141,5 @@ internal class RealtimeSyncClient(
         reconnectJob?.cancel()
         socket?.close(1000,"App session stopped")
         socket=null
-        scope.cancel()
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
     }
 }
