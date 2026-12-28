@@ -2,6 +2,8 @@ package com.pmbsiam.genzvid
 
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.SurfaceView
 import io.agora.rtc2.ChannelMediaOptions
 import io.agora.rtc2.Constants
@@ -17,6 +19,9 @@ internal class AgoraRtcController(
     private val onRemoteUsers:(Set<Int>)->Unit
 ) {
     private val appContext=context.applicationContext
+    private val mainHandler=Handler(Looper.getMainLooper())
+    private fun postStatus(value:String) { mainHandler.post { onStatus(value) } }
+    private fun postUsers(values:Set<Int>) { mainHandler.post { onRemoteUsers(values) } }
     private var engine:RtcEngine?=null
     private var roomMode:String="live_video"
     private var isPublisher=true
@@ -39,11 +44,11 @@ internal class AgoraRtcController(
         currentUid=uid
         val handler=object:IRtcEngineEventHandler() {
             override fun onJoinChannelSuccess(channel:String?,uid:Int,elapsed:Int) {
-                onStatus("Connected to $channel · UID $uid")
+                postStatus("Connected to $channel · UID $uid")
             }
             override fun onUserJoined(uid:Int,elapsed:Int) {
                 remoteUsers=remoteUsers+uid
-                onRemoteUsers(remoteUsers)
+                postUsers(remoteUsers)
             }
             override fun onUserOffline(uid:Int,reason:Int) {
                 remoteUsers=remoteUsers-uid
@@ -56,13 +61,13 @@ internal class AgoraRtcController(
                     Constants.CONNECTION_STATE_FAILED -> "Media connection failed · reason $reason"
                     else -> "Media connection state $state · reason $reason"
                 }
-                onStatus(text)
+                postStatus(text)
             }
             override fun onTokenPrivilegeWillExpire(token:String?) {
-                onStatus("RTC token is expiring; renewing secure session…")
+                postStatus("RTC token is expiring; renewing secure session…")
             }
             override fun onError(error:Int) {
-                onStatus("Agora RTC error $error")
+                postStatus("Agora RTC error $error")
             }
         }
         val config=RtcEngineConfig().apply {
@@ -181,7 +186,7 @@ internal class AgoraRtcController(
         runCatching { engine?.leaveChannel() }
         engine=null
         remoteUsers=emptySet()
-        onRemoteUsers(emptySet())
+        postUsers(emptySet())
         currentChannel=""
         currentUid=0
         runCatching { RtcEngine.destroy() }
