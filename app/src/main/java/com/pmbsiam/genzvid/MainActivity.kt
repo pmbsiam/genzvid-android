@@ -171,6 +171,36 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val result=request("POST","/auth/v1/token?grant_type=password",JSONObject().put("email",email).put("password",password),false)
         saveSession(JSONObject(result))
     }
+    suspend fun registerWithEmail(email:String,password:String,username:String):JSONObject {
+        require(email.contains("@") && email.length<=254) { "Enter a valid email address." }
+        require(password.length>=8) { "Password must contain at least 8 characters." }
+        require(username.trim().length in 3..30 && username.matches(Regex("^[A-Za-z0-9_.]{3,30}$"))) { "Username must be 3–30 letters, numbers, dots or underscores." }
+        val result=JSONObject(request("POST","/auth/v1/signup",
+            JSONObject().put("email",email.trim()).put("password",password)
+                .put("data",JSONObject().put("username",username.trim())),false))
+        if(!result.optString("access_token").isNullOrBlank()) saveSession(result)
+        return result
+    }
+    suspend fun verifyEmailOtp(email:String,token:String) {
+        require(email.contains("@")) { "Enter the email address used for registration." }
+        require(token.matches(Regex("^[0-9]{6,8}$"))) { "Enter the verification code from your email." }
+        val result=request("POST","/auth/v1/verify?type=email",
+            JSONObject().put("email",email.trim()).put("token",token),false)
+        saveSession(JSONObject(result))
+    }
+    suspend fun resendEmailOtp(email:String) {
+        require(email.contains("@")) { "Enter a valid email address." }
+        request("POST","/auth/v1/resend",JSONObject().put("type","signup").put("email",email.trim()),false)
+    }
+    suspend fun sendPasswordRecovery(email:String) {
+        require(email.contains("@")) { "Enter a valid email address." }
+        request("POST","/auth/v1/recover",JSONObject().put("email",email.trim()).put("redirect_to",REDIRECT),false)
+    }
+    suspend fun updatePassword(newPassword:String) {
+        require(newPassword.length>=8) { "Password must contain at least 8 characters." }
+        ensureToken()
+        request("PUT","/auth/v1/user",JSONObject().put("password",newPassword),true)
+    }
     fun googleLogin() {
         val bytes=ByteArray(48); SecureRandom().nextBytes(bytes)
         verifier=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
