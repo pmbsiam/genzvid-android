@@ -688,34 +688,46 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
         val content=channelFeed(channel.id,"home")
             .filter { it.kind.lowercase() in setOf("video","short","audio") }
             .take(80)
+        val engagementRows=runCatching {
+            genQuery("engagement_sessions",JSONArray()
+                .put(JSONObject().put("kind","where").put("field","channel_id").put("op","==").put("value",channel.id))
+                .put(JSONObject().put("kind","limit").put("value",1000)))
+        }.getOrDefault(JSONArray())
+        val viewersByContent=mutableMapOf<String,MutableSet<String>>()
+        val countriesByContent=mutableMapOf<String,MutableMap<String,Int>>()
+        for(index in 0 until engagementRows.length()) {
+            val data=engagementRows.optJSONObject(index)?.optJSONObject("data") ?: continue
+            val contentId=data.optString("content_id")
+            val viewerId=data.optString("uid")
+            if(contentId.isBlank() || viewerId.isBlank()) continue
+            viewersByContent.getOrPut(contentId) { mutableSetOf() }.add(viewerId)
+            val country=data.optString("country").uppercase().takeIf { it.matches(Regex("^[A-Z]{2}$")) }
+            if(country!=null) {
+                val counts=countriesByContent.getOrPut(contentId) { mutableMapOf() }
+                counts[country]=(counts[country] ?: 0)+1
+            }
+        }
         return content.map { post ->
             val views=runCatching {
                 genQuery("content/\${post.id}/views",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
             }.getOrDefault(JSONArray())
-            val uniqueIds=mutableSetOf<String>()
+            val viewIds=mutableSetOf<String>()
             for(index in 0 until views.length()) {
                 val row=views.optJSONObject(index) ?: continue
                 val data=row.optJSONObject("data") ?: continue
                 if(data.optBoolean("counted",true)) {
                     val id=row.optString("path").substringAfterLast("/")
-                    if(id.isNotBlank()) uniqueIds.add(id)
+                    if(id.isNotBlank()) viewIds.add(id)
                 }
             }
             val totals=runCatching {
                 genQuery("content/\${post.id}/watch_totals",JSONArray().put(JSONObject().put("kind","limit").put("value",1)))
             }.getOrDefault(JSONArray())
             val total=totals.optJSONObject(0)?.optJSONObject("data") ?: JSONObject()
-            val sessions=runCatching {
-                genQuery("content/\${post.id}/playback_sessions",JSONArray().put(JSONObject().put("kind","limit").put("value",1000)))
-            }.getOrDefault(JSONArray())
-            val countries=mutableMapOf<String,Int>()
-            for(index in 0 until sessions.length()) {
-                val row=sessions.optJSONObject(index)?.optJSONObject("data") ?: continue
-                val country=row.optString("country").uppercase().takeIf { it.matches(Regex("^[A-Z]{2}$")) } ?: continue
-                if(row.optBoolean("counted",true)) countries[country]=(countries[country] ?: 0)+1
-            }
-            ViewerMetric(post,uniqueIds.size,total.optLong("plays"),total.optLong("seconds"),
-                countries.entries.sortedByDescending { it.value }.take(5).map { it.key to it.value })
+            val audience=viewersByContent[post.id]?.size?.takeIf { it>0 } ?: viewIds.size
+            val countries=countriesByContent[post.id].orEmpty().entries
+                .sortedByDescending { it.value }.take(5).map { it.key to it.value }
+            ViewerMetric(post,audience,total.optLong("plays"),total.optLong("seconds"),countries)
         }.sortedByDescending { it.uniqueViewers }
     }
 
