@@ -43,6 +43,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Your channel","Your library","Open your selected channel","Channel"),
         HubTool("Collections","Your library","Playlists, shows, courses and podcasts","Collections"),
         HubTool("Downloaded Videos","Your library","Videos stored on this device","Downloads"),
+        HubTool("Saved videos & posts","Your library","Bookmark videos and posts for later on this device","Saved"),
         HubTool("Settings","Settings & help","Account, themes, device and accessibility","Settings"),
         HubTool("Content preferences","Settings & help","Muted channels, keywords and favorite creators","Preferences"),
         HubTool("Calling settings","Settings & help","Calling service and permissions","Calling settings"),
