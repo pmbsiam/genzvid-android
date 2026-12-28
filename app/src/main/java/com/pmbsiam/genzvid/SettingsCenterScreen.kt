@@ -61,7 +61,7 @@ private val legalEntries = listOf(
 )
 
 @Composable
-fun SettingsCenterScreen(
+internal fun SettingsCenterScreen(
     detail: String,
     onOpenDetail: (String) -> Unit,
     onBack: () -> Unit,
