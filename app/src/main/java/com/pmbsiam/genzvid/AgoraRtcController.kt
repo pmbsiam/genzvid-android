@@ -11,7 +11,7 @@ import io.agora.rtc2.Constants
 import io.agora.rtc2.IRtcEngineEventHandler
 import io.agora.rtc2.RtcEngine
 import io.agora.rtc2.RtcEngineConfig
-import io.agora.rtc2.video.ScreenCaptureParameters
+import io.agora.rtc2.ScreenCaptureParameters
 import io.agora.rtc2.video.VideoCanvas
 
 internal class AgoraRtcController(
@@ -154,7 +154,6 @@ internal class AgoraRtcController(
                 videoCaptureParameters.height=1280
                 videoCaptureParameters.framerate=15
             }
-            rtc.setScreenCaptureScenario(Constants.SCREEN_SCENARIO_DOCUMENT)
             val captureResult=rtc.startScreenCapture(params)
             if(captureResult!=0) "Screen capture could not start (code $captureResult)."
             else {
