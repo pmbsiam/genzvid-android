@@ -761,6 +761,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     modifier=Modifier.padding(padding)
                 )
                 page=="Service status" -> ServiceStatusScreen(Modifier.padding(padding))
+                page=="Account lifecycle" -> AccountLifecycleScreen(store,Modifier.padding(padding))
                 page=="Account switcher" -> AccountSwitcherScreen(store,{ channel ->
                     channelProfile=channel
                     scope.launch {
