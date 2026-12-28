@@ -603,6 +603,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                         if(Build.VERSION.SDK_INT>=33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else status="Android notifications are available on this device."
                     },
+                    store=store,
                     modifier=Modifier.padding(padding)
                 )
                 page=="Live" -> FeatureScreen("Live Studio","Microphone permission granted. Live streaming service connection is required to broadcast.",Modifier.padding(padding))
