@@ -719,6 +719,7 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                 Column { Text(post.author,fontWeight=FontWeight.Bold,color=Color.White); Text("GEN Z VID channel",color=Muted,fontSize=11.sp) }
             }
             if(post.body.isNotBlank() && post.body!=post.title) PostRichText(post.body,color=Muted)
+            EmailShareButton(post.title,post.body,post.mediaUrl)
         }
     }
 }
