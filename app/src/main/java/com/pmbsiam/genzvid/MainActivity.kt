@@ -952,6 +952,8 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var otherTyping by remember { mutableStateOf(false) }
     var cameraDenied by remember { mutableStateOf(false) }
     var pendingCameraAction by remember { mutableStateOf("camera") }
+    var pendingLiveRoomId by remember { mutableStateOf("") }
+    var pendingRoomType by remember { mutableStateOf("live") }
     var showMenu by remember { mutableStateOf(false) }
     var notificationsEnabled by remember { mutableStateOf(true) }
     var darkThemeEnabled by remember { mutableStateOf(true) }
@@ -986,8 +988,23 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     }
 
     LaunchedEffect(callback) {
-        if(callback!=null) try { store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home" }
-        catch(e:Exception){ status=e.message ?: "Login could not be completed" }
+        if(callback!=null) {
+            when {
+                callback.scheme=="genzvid" && callback.host=="live" -> {
+                    pendingLiveRoomId=callback.lastPathSegment.orEmpty()
+                    pendingRoomType="live"
+                    page="Live"
+                }
+                callback.scheme=="genzvid" && callback.host=="room" -> {
+                    pendingLiveRoomId=callback.lastPathSegment.orEmpty()
+                    pendingRoomType="group"
+                    page="Live"
+                }
+                callback.scheme=="genzvid" && callback.host=="login-callback" -> try {
+                    store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home"
+                } catch(e:Exception){ status=e.message ?: "Login could not be completed" }
+            }
+        }
     }
     LaunchedEffect(loggedIn,section,page,channelMode) {
         if(loggedIn && (page=="Home" || page=="Search")) try { posts=store.feed(if(page=="Search") "For you" else section); if(store.offlineFeedUsed) status="Offline mode · showing saved public posts" } catch(e:Exception){ status=e.message ?: "Feed could not load" }
@@ -1120,7 +1137,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     }
                     page="Home"
                 },Modifier.padding(padding))
-                page=="Live" -> CallLiveStudioScreen(store,Modifier.padding(padding))
+                page=="Live" -> CallLiveStudioScreen(store,Modifier.padding(padding),pendingLiveRoomId,pendingRoomType)
                 else -> FeatureScreen(page,"Native GEN Z VID screen",Modifier.padding(padding))
             }
         }
