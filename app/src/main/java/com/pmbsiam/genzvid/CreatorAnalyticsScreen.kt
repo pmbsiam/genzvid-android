@@ -52,7 +52,7 @@ internal fun CreatorAnalyticsScreen(store:SupabaseStore,modifier:Modifier=Modifi
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Column {
                                 Text(metric.uniqueViewers.toString(),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
-                                Text("Unique viewer records",color=Color(0xFF9AA4B5),fontSize=10.sp)
+                                Text("Unique viewers",color=Color(0xFF9AA4B5),fontSize=10.sp)
                             }
                             Column {
                                 Text(metric.plays.toString(),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
