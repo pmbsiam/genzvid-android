@@ -686,6 +686,7 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
     val context=LocalContext.current
     val activity=context as? MainActivity
     var playbackSpeed by remember(post.id) { mutableStateOf(1f) }
+    var downloadStatus by remember(post.id) { mutableStateOf("") }
     val mediaType=post.mediaType.lowercase().ifBlank { post.kind.lowercase() }
     val isImage=mediaType=="image" || mediaType=="photo" || post.kind.equals("image",true)
     val player=remember(post.mediaUrl,isImage) {
@@ -744,6 +745,17 @@ private fun VideoPlayerScreen(post:PostItem,onBack:()->Unit,modifier:Modifier=Mo
                 val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_SUBJECT,post.title); putExtra(Intent.EXTRA_TEXT,shareText) }
                 context.startActivity(Intent.createChooser(send,"Share with"))
             },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.Share,null); Spacer(Modifier.width(5.dp)); Text("Share") }
+            OutlinedButton(onClick={
+                try {
+                    val downloadId=queueGenZVidDownload(context,post.mediaUrl,post.title)
+                    downloadStatus="Download queued · ID $downloadId"
+                } catch(error:Exception) {
+                    downloadStatus=error.message ?: "Download could not start"
+                }
+            },enabled=post.mediaUrl.startsWith("https://"),modifier=Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Download,null); Spacer(Modifier.width(7.dp)); Text("Download to device")
+            }
+            if(downloadStatus.isNotBlank()) Text(downloadStatus,color=Muted,fontSize=11.sp)
             SavePostButton(post,Modifier.fillMaxWidth())
         }
     }
