@@ -1202,13 +1202,21 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
         selectedChat?.let { try { messages=store.messages(it.id) } catch(e:Exception){ status=e.message ?: "Messages could not load" } }
     }
 
-    CompositionLocalProvider(LocalDensity provides Density(systemDensity.density,accessibleFontScale)) {
-    MaterialTheme(colorScheme=darkColorScheme(background=Ink,surface=Panel,primary=Accent,onSurface=Color.White,onBackground=Color.White)) {
+    CompositionLocalProvider(
+        LocalDensity provides Density(systemDensity.density,accessibleFontScale),
+        LocalAccessibilityOptions provides accessibilityOptions
+    ) {
+    val appColors=if(accessibilityOptions.highContrast)
+        darkColorScheme(background=Color.Black,surface=Color.Black,primary=Color.Yellow,onPrimary=Color.Black,
+            secondary=Color.Yellow,onSecondary=Color.Black,onSurface=Color.White,onBackground=Color.White,outline=Color.White)
+    else darkColorScheme(background=Ink,surface=Panel,primary=Accent,onSurface=Color.White,onBackground=Color.White)
+    MaterialTheme(colorScheme=appColors) {
         Scaffold(containerColor=Ink,
             topBar={ TopAppBar(title={Row(verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(30.dp).background(Accent,RoundedCornerShape(9.dp)),Alignment.Center){ Icon(Icons.Filled.PlayArrow,null,tint=Color.White) }
                 Spacer(Modifier.width(8.dp)); Text("GEN Z",fontWeight=FontWeight.Black); Text(" VID",color=Accent,fontWeight=FontWeight.Black)
             }},actions={
+                TextButton(onClick={page="Home"},modifier=Modifier.semantics { contentDescription="Skip navigation and go to main content" }) { Text("Skip",color=Muted) }
                 TextButton(onClick={page="Hub"}) { Text("Apps",color=Muted) }
                 if(loggedIn) TextButton(onClick={page="Channel"}) { Text("Channel",color=Muted) }
                 TextButton(onClick={page="Features"}) { Text("All 929",color=Accent) }
