@@ -66,7 +66,7 @@ private fun assistantTransform(index:Int, raw:String):String {
             .let { if(it.lastOrNull() in listOf('.', '!', '?')) it else it+"." }
         9 -> listOf(clean,clean+" tutorial",clean+" review","how to "+clean,"best tips for "+clean).distinct().joinToString("\n")
         10 -> value.lines().mapIndexedNotNull { i,line ->
-            val parts=line.split(Regex("\\s+",limit=2))
+            val parts=line.split(Regex("\\s+"),limit=2)
             if(parts.size<2) null else {
                 val time=parts[0].trim()
                 val title=parts[1].trim()
