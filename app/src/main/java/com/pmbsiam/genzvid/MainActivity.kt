@@ -1013,6 +1013,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
     var pendingCameraAction by remember { mutableStateOf("camera") }
     var pendingLiveRoomId by remember { mutableStateOf("") }
     var pendingRoomType by remember { mutableStateOf("live") }
+    var pendingInviteToken by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var notificationsEnabled by remember { mutableStateOf(true) }
     var darkThemeEnabled by remember { mutableStateOf(true) }
@@ -1058,6 +1059,10 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                     pendingLiveRoomId=callback.lastPathSegment.orEmpty()
                     pendingRoomType="group"
                     page="Live"
+                }
+                callback.scheme=="genzvid" && callback.host=="invite" -> {
+                    pendingInviteToken=callback.lastPathSegment.orEmpty()
+                    page="Group invite links"
                 }
                 callback.scheme=="genzvid" && callback.host=="login-callback" -> try {
                     store.handleDeepLink(callback); loggedIn=store.signedIn; status="Signed in successfully"; page="Home"
@@ -1152,6 +1157,7 @@ private fun GenzVidApp(store:SupabaseStore, callback:Uri?) {
                 page=="Creator toolkit" -> CreatorToolkitScreen(Modifier.padding(padding))
                 page=="Resumable upload" -> ResumableUploadScreen(store,Modifier.padding(padding))
                 page=="Moderation" -> ModerationScreen(store,Modifier.padding(padding))
+                page=="Group invite links" -> GroupInviteLinksScreen(store,Modifier.padding(padding),pendingInviteToken)
                 page=="Creator assistant" -> CreatorAssistantScreen(Modifier.padding(padding))
                 page=="Support" -> SupportCenterScreen(store,{ page="Hub" },Modifier.padding(padding))
                 page=="Notifications" -> NotificationsScreen(
