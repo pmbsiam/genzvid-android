@@ -3,6 +3,7 @@ package com.pmbsiam.genzvid
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -25,7 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier) {
+internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier,initialRoomId:String="",initialRoomType:String="live") {
     val context=LocalContext.current
     val scope= rememberCoroutineScope()
     var profile by remember { mutableStateOf<ChannelProfile?>(null) }
@@ -185,6 +186,12 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
     }
 
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(initialRoomId,initialRoomType) {
+        if(initialRoomId.isNotBlank()) {
+            delay(600)
+            if(initialRoomType=="group") joinGroup(initialRoomId) else watchLive(initialRoomId)
+        }
+    }
 
     LaunchedEffect(roomId,isPublicWatcher) {
         if(roomId.isNotBlank()) {
@@ -298,6 +305,12 @@ internal fun CallLiveStudioScreen(store:SupabaseStore,modifier:Modifier=Modifier
                     Text(activeRoom?.optString("title","Active room") ?: "Active room",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
                     Text("Room ID: $roomId",color=Color(0xFF9AA4B5),fontSize=9.sp)
                     Text(if(isOwner) "Host" else if(isAudience) "Audience" else "Participant",color=Color(0xFF8FE0B0),fontSize=11.sp)
+                    OutlinedButton(onClick={
+                        val link=(if(live) "genzvid://live/" else "genzvid://room/")+roomId
+                        val send=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_TEXT,link) }
+                        runCatching { context.startActivity(Intent.createChooser(send,"Share GEN Z VID room")) }
+                            .onFailure { val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;clipboard.setPrimaryClip(ClipData.newPlainText("GEN Z VID room link",link));status="Room link copied." }
+                    },modifier=Modifier.fillMaxWidth()) { Text("Share room link") }
                 }
             }
             if(video && !isAudience) {
