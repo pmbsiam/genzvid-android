@@ -29,7 +29,7 @@ private val supportCategories = listOf(
 )
 
 @Composable
-fun SupportCenterScreen(store: SupabaseStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SupportCenterScreen(store: SupabaseStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var tickets by remember { mutableStateOf<List<SupportTicket>>(emptyList()) }
     var selected by remember { mutableStateOf<SupportTicket?>(null) }
