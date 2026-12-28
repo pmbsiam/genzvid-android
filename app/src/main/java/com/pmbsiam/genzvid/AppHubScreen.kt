@@ -52,6 +52,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Notifications","Settings & help","In-app notifications","Notifications"),
         HubTool("Help & support","Settings & help","Private tickets, bugs, feedback and appeals","Support"),
         HubTool("How to use","Settings & help","Step-by-step user manual","How to use"),
+        HubTool("Service status","Settings & help","Live website and Supabase Auth reachability","Service status"),
         HubTool("All features · 929","Settings & help","Every documented feature and its current status","Features"),
     )
     val groups=tools.groupBy { it.group }
