@@ -385,6 +385,24 @@ internal class SupabaseStore(private val activity: ComponentActivity) {
                 .put("sender",mine).put("text",text)
                 .put("created_at",JSONObject().put("__op","serverTimestamp")))
         request("POST","/rest/v1/rpc/gen_commit",JSONObject().put("operations",JSONArray().put(operation)).put("preconditions",JSONArray()))
+        // Resolve @handles against real channel records and create mention notifications.
+        val handles=Regex("@([A-Za-z0-9_.]{2,30})").findAll(text).map { it.groupValues[1] }.distinct()
+        for(handle in handles) {
+            runCatching {
+                val matches=genQuery("channels",JSONArray()
+                    .put(JSONObject().put("kind","where").put("field","handle").put("op","==").put("value",handle))
+                    .put(JSONObject().put("kind","limit").put("value",5)))
+                for(i in 0 until matches.length()) {
+                    val row=matches.optJSONObject(i) ?: continue
+                    val target=row.optString("path").substringAfterLast("/")
+                    if(target.isBlank() || target==mine) continue
+                    request("POST","/rest/v1/genzvid_mentions",
+                        JSONObject().put("content_id",messageId).put("actor_channel_id",mine)
+                            .put("mentioned_channel_id",target),
+                        true,"return=minimal")
+                }
+            }
+        }
     }
 
     suspend fun updateTyping(threadId:String,isTyping:Boolean) {
