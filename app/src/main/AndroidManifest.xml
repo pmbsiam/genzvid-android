@@ -58,5 +58,6 @@
                 <data android:scheme="genzvid" android:host="invite" />
             </intent-filter>
         </activity>
+        <service android:name=".AgoraMediaProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>
