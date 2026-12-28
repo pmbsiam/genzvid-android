@@ -36,6 +36,7 @@ fun AppHubScreen(onOpen:(String)->Unit, modifier:Modifier=Modifier) {
         HubTool("Photo editor","Create & manage","Edit an image on this device","Photo editor"),
         HubTool("Video editor","Create & manage","Trim, split, text, audio and export","Video editor"),
         HubTool("Creator Toolkit · 20 tools","Create & manage","Titles, tags, captions, video size, aspect ratio and text utilities","Creator toolkit"),
+        HubTool("Creator Assistant · 20 tools","Create & manage","Writing helpers, chapters, subtitles, speech-to-text and text-to-speech","Creator assistant"),
         HubTool("Inbox","People & conversations","Messages, emoji, stickers and calls","Inbox"),
         HubTool("Friends & requests","People & conversations","Find people and manage friendships","Friends"),
         HubTool("Following","People & conversations","Channels your current channel follows","Following"),
