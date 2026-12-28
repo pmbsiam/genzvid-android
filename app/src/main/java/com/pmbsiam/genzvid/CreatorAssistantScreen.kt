@@ -77,7 +77,7 @@ private fun assistantTransform(index:Int, raw:String):String {
                 }
                 normalized?.let { (i+1).toString()+". "+it+" — "+title }
             }
-        }.ifEmpty { listOf("Enter one chapter per line, for example:","00:00 Introduction","02:35 Main topic").joinToString("\n") }.joinToString("\n")
+        }.ifEmpty { listOf("Enter one chapter per line, for example:","00:00 Introduction","02:35 Main topic") }.joinToString("\n")
         11 -> value.lines().filter { it.isNotBlank() }.mapIndexed { i,line ->
             val start=i*3
             val end=start+3
